@@ -1004,6 +1004,38 @@ tests.vision = async (browser, url) => {
   await page.context().close();
 };
 
+tests.autoDsl = async (browser, url) => {
+  const page = await newPage(browser, url);
+  const t = helpers(page);
+  await page.click('#btnExport');
+  check('autodsl: the routine export starts on PedroAutoDsl', /PedroAutoDsl\.auto\(subsystems\.drive, b -> \{/.test(await page.locator('#exportOverlay pre.code').textContent()));
+  await page.click('#exportOverlay [data-builder="autoDsl"]');
+  let code = await page.locator('#exportOverlay pre.code').textContent();
+  check('autodsl: the builder switch gives AutoDsl.auto with follow() helpers', /return AutoDsl\.auto\(b -> \{/.test(code) && /b\.command\(follow\(toGarden\)/.test(code) && /private Command follow\(Path path\)/.test(code) && !/PedroAutoDsl/.test(code), code.slice(0, 200));
+  check('autodsl: the choice is saved in the settings', (await t.settings()).code.builder === 'autoDsl');
+  await page.click('#exportOverlay [data-tab="teamRoutineClass"]');
+  code = await page.locator('#exportOverlay pre.code').textContent();
+  check('autodsl: the team layout routine follows it too', /AutoDsl\.auto/.test(code) && /follow\(UpVisGeometry\.toGarden\(f\)\)/.test(code));
+  await page.keyboard.press('Escape');
+  await page.click('#exportOverlay header button:has-text("Close")').catch(() => {});
+  // preset for team 12841
+  await page.click('#btnSettings');
+  await page.click('#settingsOverlay nav button:has-text("Java export")');
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-key="set.profile.team12841"]');
+  await t.settle();
+  const s = await t.settings();
+  check('autodsl: the team 12841 preset fills in their layout', s.code.builder === 'autoDsl' && s.code.follower === 'robot.getFollower()' && s.code.hasTarget === false && s.robot.length === 18 && s.commands.some((c) => c.id === 'drumPower'), JSON.stringify(s.code).slice(0, 200));
+  check('autodsl: the AutoDsl fields are shown', (await page.locator('[data-key="set.code.followCmd"]').count()) === 1);
+  await page.click('#settingsOverlay header button:has-text("Close")');
+  await page.click('#btnExport');
+  await page.click('#exportOverlay [data-tab="blueOpMode"]');
+  code = await page.locator('#exportOverlay pre.code').textContent();
+  check('autodsl: their OpModes have no target()', /package org\.firstinspires\.ftc\.team12841\.CompBot\.autos\.pedro\.pointers;/.test(code) && !/target\(\)/.test(code));
+  check('autodsl: no page errors', page.errors.length === 0, page.errors.join(' | '));
+  await page.context().close();
+};
+
 tests.pointArray = async (browser, url) => {
   const page = await newPage(browser, url, { context: { permissions: ['clipboard-read', 'clipboard-write'] } });
   const t = helpers(page);

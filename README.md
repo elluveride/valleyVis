@@ -36,6 +36,7 @@ Then open <http://localhost:8000>. Any static host works, because ES modules nee
 | Mark a no-go area | Open the *Zones* tab, pick Rectangle/Circle/Polygon, draw it, then set the clearance. |
 | Check red | Use the Blue/Red toggle. You design in the blue frame, and red is previewed through `AutoPaths.RED` (`mirrorX(72).mirrorY(72)`). |
 | Get code | Click **Export**. The tabs you will want are first: *Routine class*, *Blue/Red OpMode*, *Park route* and *Point array*; the rest sit under *Other formats*. |
+| Export for a robot without a PedroSubsystem | In *Export → Routine class*, switch the builder to **AutoDsl**. The routine is built with ValleyLib's plain `AutoDsl.auto(b -> ...)` and drives Pedro's `Follower` directly through small `follow()` / `turnTo()` helpers it writes into the class. *Settings → Java export → Fill in for* has a preset for team 12841's CompBot layout. |
 | Keep several autos | **Routines ▾** lists every routine saved in this browser. Edits save as you go, and each routine has its own undo history. Examples and opened files are added to the list; nothing is overwritten. |
 | Send a routine to a teammate | **Share** copies a link that holds the routine (optionally with your robot settings). Nothing is uploaded: the link itself is the data. Or use *Routines → Save this routine as a file* and commit the `.vvis.json`. |
 | End a path on a shared spot | Pick a **Named pose** in the path editor, or drag the path end near one and it snaps. Poses with Java (like `AutoPaths.xFlower(f)`) export as that expression. Edit the list in *Settings → Named points*. |
@@ -51,7 +52,8 @@ Then open <http://localhost:8000>. Any static host works, because ES modules nee
 - **Paste-in methods:** `startingPose()` + `routine()`, plus a `reached()` helper if you used markers. Paste them into any class that `extends AutoBase`. This is the fastest way to test.
 - **Routine class:** an abstract `XxxRoutine extends AutoBase` with its package and imports.
 - **Geometry class + Routine (uses Geometry):** the team's two-file layout. The Geometry class holds static poses and paths (like `UpGeometry`), and the routine follows them (like `UpRoutine`). Use these two instead of "Routine class" if you want that layout.
-- **Blue / Red OpModes:** `@Autonomous` subclasses that set `alliance()` and `target()`.
+- **Blue / Red OpModes:** `@Autonomous` subclasses that set `alliance()` and `target()` (untick *target()* in *Settings → Java export* if your AutoBase has none).
+- **Builder:** *PedroAutoDsl* (`PedroAutoDsl.auto(drive, b -> ...)`, needs a `PedroSubsystem`) or plain *AutoDsl* (`AutoDsl.auto(b -> ...)` with only `valleyLib-core` and a Pedro `Follower`). With AutoDsl, paths become `b.command(follow(path))`, instant actions `b.run(() -> ...)`, and the routine starts by setting the follower's pose to `startingPose()`. Your own follow command can be used instead (*Settings → Java export → Follow command*, e.g. `new FollowCmd(robot, {path})`). HuskyLens pickups still need PedroAutoDsl.
 - **Point array:** the routine as plain `(x, y, heading)` points: the poses you placed (optionally with curve control points) or points sampled every few inches along the drive with the time each is reached. Java `double[][]`, Java `Pose[]` built with `f.of` (so it mirrors for red by itself), CSV or JSON, in the blue frame or as red field coordinates, with or without the park route.
 - **Park route (AutoPaths):** a replacement for `park(f)` and `routeToPark(f, from, alliance)`. It drives the route as you edited it and skips legs too short for Pedro to follow. Until you edit it, the park card shows the team's own `routeToPark` (commit 3ce19d4, Nov 17): across to the corridor at 75% speed, down it holding the heading, then in.
 - **Vision setup:** the files a pickup step needs, added once: `HuskyCamera` (pixel → field maths, the same as the preview), `HuskyLensSubsystem`, `VisionPickupCmd`, a `HuskyLensCheck` TeleOp, plus lines for `Constants.java` and `Subsystems.java`. It moves up next to the main exports once the routine has a pickup.
@@ -87,7 +89,8 @@ These were found by running exported code against the real library (see *Backtes
 | A piecewise heading on a multi-segment path throws (`NullPointerException` or `IllegalArgumentException`) on about 1 path in 9, because of rounding at the segment joints. | The export wraps those headings in a small `jointSafe(...)` helper. 0 of 100,000 random paths throw with it. |
 | A control point exactly on the start of its curve makes the follower throw `Cannot normalize 0 vector`. The same happens on the end with a tangent heading. | Reported as an error in the Problems tab. |
 | A zero-length line, a piecewise heading whose pieces are out of order or stop short of 1.0, or a speed cap of 0 all throw. | Reported as errors. |
-| `follower.completion()` mixes up segment and whole-path progress on multi-segment paths. | Markers use `pathIndex()` and `remainingDistance()` instead. |
+| `follower.completion()` mixes up segment and whole-path progress on multi-segment paths, and `remainingDistance()` is only refreshed by `update()`, so right after `follow()` it still holds the previous path's value. | Markers use `pathIndex()` and measure the distance left on the current segment from the robot's pose. |
+| `hold()` never sets the follower busy (only `follow()` does), so a turn that waits on `isBusy()` or `PedroSubsystem.isIdle()` finishes the moment it starts. `team2844simple`'s `TurnToCmd` does this. | The AutoDsl export's `turnTo()` and `VisionPickupCmd` wait until the heading is within 2°. |
 | A `tangent` or `facingPoint` piece inside a piecewise heading is evaluated at a re-scaled `t`. | The preview shows what the robot will really do, with a warning. |
 
 ## Backtest
@@ -109,6 +112,12 @@ tests/backtest/run.sh
 
 ```bash
 tests/backtest/vision/run.sh
+```
+
+`tests/backtest/autodsl/run.sh` checks the AutoDsl builder. It compiles routines in team 12841's layout against Pedro 3.0.1 and ValleyLib 2.0.0 (and confirms they need nothing from `valleyLib-ftc`). Then it runs them in real time: Pedro's real `Follower` and `Foresight` (team 2844's tuned constants) drive a simulated mecanum robot, and ValleyLib's real scheduler runs the routine. It checks that each path, turn, marker, wait and speed limit behaves as the preview says. It also runs team 12841's own `FollowCmd`, which never gets past its first path (it calls `follow()` every loop and waits for `idle()`, which Pedro never reaches while holding the end pose).
+
+```bash
+tests/backtest/autodsl/run.sh
 ```
 
 ## Development

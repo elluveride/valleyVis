@@ -74,7 +74,9 @@ test('markers, turns, timeouts, parallel actions and raw java all export', () =>
   assert.match(m, /subsystems\.drive\.follow\(sweep, 0\.6\)\s+\.withTimeout\(3\.0\)\s+\.deadlineWith\(/);
   assert.match(m, /Commands\.waitUntil\(\(\) -> reached\(1, \d+(\.\d+)?\)\)/);
   assert.match(m, /private boolean reached\(int segment, double inchesLeft\)/);
-  assert.match(m, /follower\.remainingDistance\(\) <= inchesLeft/);
+  // measured from the robot's pose: the follower's own remainingDistance() is stale right after follow()
+  assert.match(m, /return curve\.remainingDistance\(curve\.closestParameter\(here, guess\)\) <= inchesLeft;/);
+  assert.match(m, /import com\.pedropathing\.paths\.curves\.Curve;/);
   assert.match(m, /new TurnToCmd\(subsystems\.drive, f\.of\(120\.0, 80\.0, 90\.0\)\.heading\(\)\)/);
   assert.match(m, /Pose backStart = f\.of\(120\.0, 80\.0, 90\.0\);/);
   assert.match(m, /Commands\.parallel\(\s+new ShootCmd\([^)]*2500\),\s+new HoldPosition\(subsystems\.drive\)\)\s+\.withTimeout\(3\.0\)/);

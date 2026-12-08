@@ -249,6 +249,7 @@ export function normalizeSettings(raw) {
   cam.commitDistance = Math.max(0, cam.commitDistance);
   cam.reaimDistance = Math.max(0.5, cam.reaimDistance);
   for (const k of ['idPollen', 'idNectarRed', 'idNectarBlue']) cam[k] = Math.max(1, Math.round(cam[k]));
+  s.code.builder = oneOf(s.code.builder, ['pedroAutoDsl', 'autoDsl'], 'pedroAutoDsl');
   s.alliance.redTransform = oneOf(s.alliance.redTransform, ['point', 'mirrorX', 'mirrorY', 'none'], 'point');
   return s;
 }

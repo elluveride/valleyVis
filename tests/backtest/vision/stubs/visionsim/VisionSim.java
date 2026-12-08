@@ -48,6 +48,9 @@ public class VisionSim {
     Pose holdPose;
     boolean following;
     boolean holding;
+    // like Foresight: busy is set by follow() (algorithm.reset()) and cleared once the hold settles;
+    // hold() on its own does NOT set it (checked against the real Pedro 3.0.1 classes)
+    boolean busy;
     int follows;
 
     FakeFollower(Pose start) {
@@ -66,7 +69,7 @@ public class VisionSim {
       return l;
     }
 
-    @Override public void follow(Path p) { path = p; t = 0; len = length(p); following = true; holding = false; follows++; }
+    @Override public void follow(Path p) { path = p; t = 0; len = length(p); following = true; holding = false; busy = true; follows++; }
     @Override public void hold(Pose p) { holdPose = p; holding = true; following = false; path = null; }
     @Override public void hold(Pose p, boolean useScaling) { hold(p); }
     @Override public void stop() { following = false; holding = false; path = null; }
@@ -74,10 +77,7 @@ public class VisionSim {
     @Override public boolean following() { return following; }
     @Override public boolean holding() { return holding; }
     @Override public boolean idle() { return !following && !holding; }
-    @Override public boolean isBusy() {
-      if (following) return true;
-      return holding && Math.abs(norm(holdPose.heading() - pose.heading())) > Math.toRadians(1.0);
-    }
+    @Override public boolean isBusy() { return busy; }
     @Override public void update() {
       if (following) {
         t = Math.min(1.0, t + SPEED * DT / Math.max(1e-6, len));
@@ -87,6 +87,7 @@ public class VisionSim {
         double e = norm(holdPose.heading() - pose.heading());
         double s = Math.max(-TURN * DT, Math.min(TURN * DT, e));
         pose = new Pose(holdPose.x(), holdPose.y(), pose.heading() + s);
+        if (Math.abs(norm(holdPose.heading() - pose.heading())) < Math.toRadians(1.0)) busy = false;
       }
     }
   }

@@ -62,7 +62,12 @@ export function createContext(project, settings, resolvedBlue) {
     warnings: [],
     usesMarkers: false,
     usesJointSafe: false,
-    name: makeNames(['f', 'b', 'subsystems', 'reached', 'jointSafe', 'start', 'startingPose', 'routine', 'field', 'alliance', 'target', 'here']),
+    // plain AutoDsl: ValleyLib's AutoDsl.auto(...) driving Pedro's Follower directly
+    plain: settings.code.builder === 'autoDsl',
+    usesFollow: false,
+    usesFollowSpeed: false,
+    usesTurn: false,
+    name: makeNames(['f', 'b', 'subsystems', 'robot', 'reached', 'jointSafe', 'start', 'startingPose', 'routine', 'field', 'alliance', 'target', 'here', 'follow', 'turnTo', 'pathDone', 'follower']),
   };
 }
 
@@ -212,6 +217,20 @@ function markerSequence(m, step, ctx) {
   return `Commands.sequence(\n    Commands.waitUntil(() -> reached(${loc.index}, ${fmtNum(remaining, 2)})),\n    ${indentBlock(cmd, '    ')})`;
 }
 
+/** AutoDsl: the Command that follows a path (the generated follow() helper, or the team's own). */
+function plainFollow(ctx, ref, speed, stepName) {
+  const code = ctx.settings.code;
+  const tpl = String(code.followCmd || '').trim();
+  if (!tpl) {
+    ctx.usesFollow = true;
+    if (speed) ctx.usesFollowSpeed = true;
+    return speed ? `follow(${ref}, ${speed})` : `follow(${ref})`;
+  }
+  useImport(ctx, ...splitList(code.followImports));
+  if (speed && !/\{speed\}/.test(tpl)) ctx.warnings.push(`"${stepName}" has a speed limit, but your follow command has no {speed}, so it runs at full speed.`);
+  return fillTemplate(tpl, { path: ref, speed: speed ?? '1.0', follower: code.follower, drive: code.drive });
+}
+
 function genPath(step, ctx, state) {
   const segs = step.segments || [];
   if (!segs.length) {
@@ -276,7 +295,13 @@ function genPath(step, ctx, state) {
   const markers = (step.markers || []).map((m) => markerSequence(m, step, ctx));
   const hasTimeout = !(step.timeout === null || step.timeout === undefined || step.timeout === '');
   const ref = pathRef(pathName);
-  if (runtime) {
+  if (ctx.plain) {
+    let expr = plainFollow(ctx, ref, speed, pathName);
+    if (hasTimeout) expr += `\n        .withTimeout(${ctx.jv(step.timeout)})`;
+    const parallel = [...during, ...markers];
+    if (parallel.length) expr += `\n        .deadlineWith(${argList(parallel, '                ')})`;
+    state.builder.push(`b.command(${expr});`);
+  } else if (runtime) {
     let expr = `new GoToCmd(${drive}, ${ref}${speed ? `, ${speed}` : ''})`;
     if (hasTimeout) expr += `\n        .withTimeout(${ctx.jv(step.timeout)})`;
     const parallel = [...during, ...markers];
@@ -305,6 +330,12 @@ function genAction(step, ctx, state) {
   const libOf = (r) => (ctx.settings.commands || []).find((c) => c.id === r.lib);
   if (cmds.length === 1 && !hasTimeout && libOf(cmds[0])?.type === 'instant') {
     const lines = instantBody(cmds[0], ctx);
+    if (ctx.plain) {
+      // AutoDsl's b.run(...), like hand-written routines; one statement stays on one line
+      const one = lines.length === 1 && /;$/.test(lines[0]) && !/^(if|for|while|return|try|do|switch)\b/.test(lines[0]);
+      state.builder.push(one ? `b.run(() -> ${lines[0].replace(/;$/, '')});` : `b.run(() -> {\n${lines.map((l) => `    ${l}`).join('\n')}\n});`);
+      return;
+    }
     state.builder.push(`b.doInstant(() -> {\n${lines.map((l) => `    ${l}`).join('\n')}\n});`);
     return;
   }
@@ -322,8 +353,14 @@ function genAction(step, ctx, state) {
 }
 
 function genTurn(step, ctx, state) {
-  useImport(ctx, ...splitList(ctx.settings.code.turnImports));
   const heading = `${poseOf(ctx, state.cur.x, state.cur.y, step.h ?? 0)}.heading()`;
+  if (ctx.plain) {
+    ctx.usesTurn = true;
+    state.builder.push(`b.command(turnTo(${heading}));`);
+    state.cur = { ...state.cur, var: null, h: step.h ?? 0 };
+    return;
+  }
+  useImport(ctx, ...splitList(ctx.settings.code.turnImports));
   const expr = fillTemplate(ctx.settings.code.turnTemplate, { drive: ctx.settings.code.drive, heading });
   state.builder.push(`b.command(${expr});`);
   state.cur = { ...state.cur, var: null, h: step.h ?? 0 };
@@ -331,6 +368,11 @@ function genTurn(step, ctx, state) {
 
 function genVision(step, ctx, state) {
   const code = ctx.settings.code;
+  if (ctx.plain) {
+    state.builder.push(`// TODO ${step.name || 'pickup'}: HuskyLens pickups need the PedroAutoDsl builder (a PedroSubsystem) for now`);
+    ctx.warnings.push(`"${step.name || 'pickup'}" is a HuskyLens pickup, which the plain AutoDsl export does not support yet (VisionPickupCmd needs a PedroSubsystem). It is left as a TODO, and the paths after it start where it would have begun.`);
+    return;
+  }
   useImport(ctx, `${code.visionPackage}.VisionPickupCmd`, `${code.visionPackage}.HuskyCamera`);
   const areaName = ctx.name(`${step.name || 'pickup'} area`, 'pickupArea');
   const pts = (step.area || []).map((p) => poseOf(ctx, p.x, p.y, 0));
@@ -355,21 +397,102 @@ function genStep(step, ctx, state) {
   else if (step.type === 'turn') genTurn(step, ctx, state);
   else if (step.type === 'vision') genVision(step, ctx, state);
   else if (step.type === 'wait') state.builder.push(`b.waitFor(${ctx.jv(step.seconds ?? 0)});`);
-  else if (step.type === 'java') state.builder.push(...statements(step.code).length ? [String(step.code).trim()] : ['// (empty Java step)']);
+  else if (step.type === 'java') {
+    if (ctx.plain && /\bb\.(follow|waitUntilDriveIdle|action)\(/.test(String(step.code))) {
+      ctx.warnings.push('A Java step calls b.follow(), b.action() or b.waitUntilDriveIdle(), which only PedroAutoDsl\'s builder has. Change it for the AutoDsl export.');
+    }
+    state.builder.push(...statements(step.code).length ? [String(step.code).trim()] : ['// (empty Java step)']);
+  }
 }
 
 function reachedHelper(ctx) {
-  useImport(ctx, 'com.pedropathing.follower.Follower');
+  useImport(ctx, 'com.pedropathing.follower.Follower', 'com.pedropathing.paths.curves.Curve', 'com.pedropathing.math.Vector2D');
   return [
     '    /**',
     '     * True once the follower is on path segment {@code segment} with at most {@code inchesLeft}',
-    '     * to go in it, or is already past that segment. Uses remainingDistance() because in',
-    '     * Pedro 3.0.1 completion() mixes the segment t with the whole path on multi-segment paths.',
+    '     * to go in it, or is already past that segment. The distance is measured here from the',
+    '     * robot\'s pose: follower.remainingDistance() is only refreshed by update(), so right after',
+    '     * follow() it still holds the previous path\'s value, and completion() mixes the segment t',
+    '     * with the whole path on multi-segment paths (Pedro 3.0.1).',
     '     */',
     '    private boolean reached(int segment, double inchesLeft) {',
-    `        Follower follower = ${ctx.settings.code.drive}.getFollower();`,
-    '        return follower.pathIndex() > segment',
-    '                || (follower.pathIndex() == segment && follower.remainingDistance() <= inchesLeft);',
+    `        Follower follower = ${followerExpr(ctx)};`,
+    '        int index = follower.pathIndex();',
+    '        if (index != segment) return index > segment;',
+    '        Curve curve = follower.currentSegment().curve;',
+    '        Vector2D here = follower.pose().toVector2D();',
+    '        double guess = 0.0;',
+    '        for (int i = 1; i <= 20; i++) {',
+    '            if (curve.get(i / 20.0).distanceSquared(here) < curve.get(guess).distanceSquared(here)) guess = i / 20.0;',
+    '        }',
+    '        return curve.remainingDistance(curve.closestParameter(here, guess)) <= inchesLeft;',
+    '    }',
+  ].join('\n');
+}
+
+function followerExpr(ctx) {
+  return ctx.plain ? ctx.settings.code.follower : `${ctx.settings.code.drive}.getFollower()`;
+}
+
+/** AutoDsl: follow a path with Pedro's Follower and wait until it has settled at the end. */
+function followHelper(ctx) {
+  const F = followerExpr(ctx);
+  return [
+    '    /**',
+    '     * Follow a path with Pedro\'s follower and finish once it has stopped at the end (Pedro then',
+    '     * holds the end pose). The follower\'s update() must run every loop, as AutoBase does.',
+    '     */',
+    '    private Command follow(Path path) {',
+    '        return Commands.sequence(',
+    `                Commands.runOnce(() -> ${F}.follow(path)),`,
+    '                Commands.waitUntil(this::pathDone));',
+    '    }',
+    ...(ctx.usesFollowSpeed ? [
+      '',
+      '    /** The same at a fraction of top speed: Foresight\'s maxPathSpeed, for this path only. */',
+      '    private Command follow(Path path, double maxSpeed) {',
+      '        return Commands.sequence(',
+      '                Commands.runOnce(() -> {',
+      `                    Follower follower = ${F};`,
+      '                    follower.follow(follower.algorithm() instanceof Foresight',
+      '                            ? path.with(((Foresight) follower.algorithm()).config.maxPathSpeed.at(maxSpeed))',
+      '                            : path);',
+      '                }),',
+      '                Commands.waitUntil(this::pathDone));',
+      '    }',
+    ] : []),
+    '',
+    '    /** Done following and settled on the end pose. */',
+    '    private boolean pathDone() {',
+    `        Follower follower = ${F};`,
+    '        return !follower.following() && !(follower.holding() && follower.isBusy());',
+    '    }',
+  ].join('\n');
+}
+
+/** AutoDsl: turn on the spot and wait until the heading is there. */
+function turnHelper(ctx) {
+  const F = followerExpr(ctx);
+  return [
+    '    /** A turn counts as done within this of its heading (radians). */',
+    '    private static final double TURN_TOLERANCE = Math.toRadians(2.0);',
+    '',
+    '    /**',
+    '     * Turn on the spot to {@code heading} (radians) and finish once within TURN_TOLERANCE. The',
+    '     * heading is checked here because Pedro\'s hold() never reports busy: waiting on isBusy()',
+    '     * would end the turn the moment it starts.',
+    '     */',
+    '    private Command turnTo(double heading) {',
+    '        return Commands.sequence(',
+    '                Commands.runOnce(() -> {',
+    `                    Follower follower = ${F};`,
+    '                    Pose here = follower.pose();',
+    '                    follower.hold(new Pose(here.x(), here.y(), heading));',
+    '                }),',
+    '                Commands.waitUntil(() -> {',
+    `                    double error = heading - ${F}.pose().heading();`,
+    '                    return Math.abs(Math.atan2(Math.sin(error), Math.cos(error))) < TURN_TOLERANCE;',
+    '                }));',
     '    }',
   ].join('\n');
 }
@@ -398,6 +521,9 @@ function knownClasses(settings) {
     'com.pedropathing.paths.Path', 'com.pedropathing.paths.interpolator.Interpolator', 'com.pedropathing.follower.Follower',
     'com.vcs.valleylib.core.command.Command', 'com.vcs.valleylib.core.command.Commands', 'com.vcs.valleylib.ftc.pedro.PedroAutoDsl',
     'com.vcs.valleylib.ftc.pedro.PedroSubsystem', 'java.util.function.Supplier',
+    'com.vcs.valleylib.core.auto.AutoDsl', 'com.pedropathing.algorithm.Foresight',
+    'com.pedropathing.paths.curves.Curve', 'com.pedropathing.math.Vector2D',
+    ...splitList(settings.code.followImports),
     settings.code.constantsImport, settings.code.goToImport,
     `${settings.code.visionPackage}.VisionPickupCmd`, `${settings.code.visionPackage}.HuskyCamera`,
     ...splitList(settings.code.turnImports),
@@ -415,10 +541,14 @@ function knownClasses(settings) {
 /** Body pieces shared by every export flavour. */
 export function generateBody(project, settings, resolvedBlue) {
   const ctx = createContext(project, settings, resolvedBlue);
-  useImport(ctx, 'com.pedropathing.api.PoseFactory', 'com.pedropathing.math.Pose', 'com.vcs.valleylib.core.command.Command', 'com.vcs.valleylib.ftc.pedro.PedroAutoDsl');
+  useImport(ctx, 'com.pedropathing.api.PoseFactory', 'com.pedropathing.math.Pose', 'com.vcs.valleylib.core.command.Command', ctx.plain ? 'com.vcs.valleylib.core.auto.AutoDsl' : 'com.vcs.valleylib.ftc.pedro.PedroAutoDsl');
   const s = project.start || { x: 72, y: 72, h: 0 };
   const state = { poses: ['Pose start = startingPose();'], paths: [], builder: [], poseDefs: [], pathDefs: [], areaDefs: [], cur: { var: 'start', x: s.x, y: s.y, h: s.h ?? 0 } };
+  if (ctx.plain && settings.code.setStartPose !== false) {
+    state.builder.push('// Pedro\'s follower starts where the routine starts', `b.run(() -> ${settings.code.follower}.setPose(startingPose()));`);
+  }
   for (const step of project.steps || []) genStep(step, ctx, state);
+  const open = ctx.plain ? 'return AutoDsl.auto(b -> {' : `return PedroAutoDsl.auto(${settings.code.drive}, b -> {`;
   const startExpr = `.of(${ctx.jv(s.x)}, ${ctx.jv(s.y)}, ${ctx.jv(s.h ?? 0)})`;
 
   const startingPose = [
@@ -437,14 +567,19 @@ export function generateBody(project, settings, resolvedBlue) {
     ...state.poses.map((l) => POSE_PAD + l),
     ...(state.paths.length ? ['', '        /* ----- Paths ----- */', ...state.paths.map((l) => POSE_PAD + l)] : []),
     '',
-    `        return PedroAutoDsl.auto(${settings.code.drive}, b -> {`,
+    `        ${open}`,
     ...state.builder.map((l) => padLines(renderPathRefs(l, (name) => name), B_PAD)),
     '        });',
     '    }',
   ].join('\n');
 
-  const helpers = [ctx.usesMarkers ? reachedHelper(ctx) : null, ctx.usesJointSafe ? jointSafeHelper(ctx) : null].filter(Boolean);
+  // helpers the routine calls (the team layout keeps jointSafe in the Geometry class instead)
+  const routineHelpers = [ctx.usesMarkers ? reachedHelper(ctx) : null, ctx.usesFollow ? followHelper(ctx) : null, ctx.usesTurn ? turnHelper(ctx) : null].filter(Boolean);
+  const helpers = [...routineHelpers, ctx.usesJointSafe ? jointSafeHelper(ctx) : null].filter(Boolean);
   const helper = helpers.length ? helpers.join('\n\n') : null;
+  if (ctx.plain && (ctx.usesFollow || ctx.usesTurn || ctx.usesMarkers)) {
+    ctx.warnings.push(`AutoDsl export: paths, turns and markers drive Pedro's Follower through ${settings.code.follower}, and something must call its update() every loop (like robot.updatePose() in AutoBase.run()). Keep the helper methods when you paste.`);
+  }
   if (ctx.usesJointSafe) ctx.warnings.push('Multi-segment paths with a piecewise heading are wrapped in jointSafe(): Pedro 3.0.1 throws on about 1 in 9 of them otherwise. Keep the helper when you paste.');
   const all = [startingPose, routine, helper].filter(Boolean).join('\n');
   // hand-written Java steps and command templates can mention classes nothing else imported
@@ -455,7 +590,7 @@ export function generateBody(project, settings, resolvedBlue) {
     ctx.warnings.push(`Pickups need the HuskyLens files once: Export → Vision setup (${settings.code.visionPackage}), the Constants lines, and "${settings.code.husky}" in Subsystems.java.`);
     if (!settings.camera?.calibrated) ctx.warnings.push('The camera numbers have not been checked on the robot yet (Settings → Camera). Run HuskyLensCheck first, or the robot will drive to the wrong spot.');
   }
-  const model = { startExpr, poseDefs: state.poseDefs, pathDefs: state.pathDefs, areaDefs: state.areaDefs, builder: state.builder, usesMarkers: ctx.usesMarkers, usesJointSafe: ctx.usesJointSafe, ctx };
+  const model = { startExpr, poseDefs: state.poseDefs, pathDefs: state.pathDefs, areaDefs: state.areaDefs, builder: state.builder, open, routineHelpers, usesMarkers: ctx.usesMarkers, usesJointSafe: ctx.usesJointSafe, ctx };
   return { startingPose, routine, helper, imports: [...ctx.imports].sort(), warnings: ctx.warnings, model };
 }
 
@@ -532,11 +667,11 @@ function generateTeamLayout(project, settings, body, className) {
     '    @Override',
     '    protected Command routine() {',
     `        PoseFactory f = ${settings.code.poseFactory};`,
-    `        return PedroAutoDsl.auto(${settings.code.drive}, b -> {`,
+    `        ${model.open}`,
     ...model.builder.map((l) => padLines(renderPathRefs(l, (name) => (runtimeNames.has(name) ? `() -> ${geometryName}.${name}(f, ${settings.code.drive}.getPose())` : `${geometryName}.${name}(f)`)), B_PAD)),
     '        });',
     '    }',
-    ...(model.usesMarkers ? ['', reachedHelper(model.ctx)] : []),
+    ...model.routineHelpers.flatMap((hp) => ['', hp]),
   ].join('\n');
   const routineImports = importsFor(routineMembers, settings, {
     [geometryName]: geometryPackage === settings.code.routinePackage ? null : `${geometryPackage}.${geometryName}`,
@@ -607,11 +742,13 @@ export function generateJava(project, settings, resolvedBlue) {
       '    public int alliance() {',
       `        return ${blue ? settings.code.blueAlliance : settings.code.redAlliance};`,
       '    }',
-      '',
-      '    @Override',
-      '    public int target() {',
-      `        return ${target};`,
-      '    }',
+      ...(settings.code.hasTarget === false ? [] : [
+        '',
+        '    @Override',
+        '    public int target() {',
+        `        return ${target};`,
+        '    }',
+      ]),
       '}',
       '',
     ].join('\n');

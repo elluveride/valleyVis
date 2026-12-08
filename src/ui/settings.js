@@ -1,7 +1,7 @@
 // Settings page: robot constants, motion estimates, match timing, field view, camera, constants,
 // named points, the command library, and Java export options. Saved in this browser.
 
-import { cloneDeep, DEFAULT_COMMANDS } from '../defaults.js';
+import { cloneDeep, CODE_PROFILES, DEFAULT_COMMANDS } from '../defaults.js';
 import { download, h, toast, uid } from '../util.js';
 import { checkbox, exprInput, fld, numInput, preserveFocus, selectInput, textArea, textInput } from './fields.js';
 
@@ -238,9 +238,40 @@ export function createSettingsPage(overlay, app) {
     ];
   }
 
+  function applyProfile(prof) {
+    const extras = [prof.robot ? `robot size ${prof.robot.length} x ${prof.robot.width} in` : null, prof.commands ? `${prof.commands.length} commands (only ones you do not have)` : null].filter(Boolean);
+    if (!confirm(`Replace the Java export settings with ${prof.name}?${extras.length ? ` This also sets the ${extras.join(' and adds ')}.` : ''}${prof.note ? `\n\n${prof.note}` : ''}`)) return;
+    store.updateSettings((st) => {
+      st.code = prof.code();
+      if (prof.robot) Object.assign(st.robot, prof.robot);
+      for (const c of prof.commands || []) if (!st.commands.some((x) => x.id === c.id)) st.commands.push(cloneDeep(c));
+    });
+    toast(`Java export set up for ${prof.name}`);
+    rerender();
+  }
+
   function code(s) {
     const t = (key, label, k) => fld(label, textInput(app, `set.code.${key}`, s.code[k], set((st, v) => { st.code[k] = v; }), { mono: true }));
+    const plain = s.code.builder === 'autoDsl';
     return [
+      h('div.row', {}, [
+        h('span.hint', { text: 'Fill in for:' }),
+        ...CODE_PROFILES.map((prof) => h('button.small', { 'data-key': `set.profile.${prof.id}`, text: prof.name, onclick: () => applyProfile(prof) })),
+      ]),
+      h('h3', { text: 'Routine builder' }),
+      fld('Build routines with', selectInput('set.code.builder', [
+        ['pedroAutoDsl', 'PedroAutoDsl.auto(drive, ...): needs a PedroSubsystem'],
+        ['autoDsl', 'AutoDsl.auto(...): plain ValleyLib, drives Pedro\'s Follower directly'],
+      ], s.code.builder, (v) => store.updateSettings((st) => { st.code.builder = v; }))),
+      plain ? h('p.hint', { text: 'For a robot without a PedroSubsystem. Paths and turns go straight to Pedro\'s Follower through small helper methods in the routine class; something must call the follower\'s update() every loop (AutoBase.run() usually does). HuskyLens pickups are not supported here yet.' }) : null,
+      plain ? h('div.form-grid', {}, [
+        t('fo', 'Pedro Follower expression', 'follower'),
+        fld('Follow command (blank = the generated follow())', textInput(app, 'set.code.followCmd', s.code.followCmd, set((st, v) => { st.code.followCmd = v; }), { mono: true, placeholder: 'e.g. new FollowCmd(robot, {path})' }), '{path} is the path, {speed} the speed limit if any, {follower} the expression above'),
+        t('fi', 'Follow command imports', 'followImports'),
+      ]) : null,
+      plain ? checkbox('set.code.setStartPose', 'First step sets the follower\'s pose to startingPose() (leave on unless your AutoBase already does)', s.code.setStartPose !== false, (v) => store.updateSettings((st) => { st.code.setStartPose = v; })) : null,
+      checkbox('set.code.hasTarget', 'The OpModes override target() (your AutoBase has one)', s.code.hasTarget !== false, (v) => store.updateSettings((st) => { st.code.hasTarget = v; })),
+      h('h3', { text: 'Names and packages' }),
       h('p.hint', { text: 'Where the generated classes go and the names they use. Defaults match Team2844_Season2026/team2844simple.' }),
       h('div.form-grid', {}, [
         t('rp', 'Routine package', 'routinePackage'),

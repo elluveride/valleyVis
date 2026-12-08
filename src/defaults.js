@@ -185,9 +185,61 @@ export const DEFAULT_SETTINGS = {
     extraImports: `${TEAM}.autos.AutoPaths`, // one per line; only added when the class is actually used
     blueAlliance: 'Constants.BLUE_ALLIANCE',
     redAlliance: 'Constants.RED_ALLIANCE',
+    // 'pedroAutoDsl': PedroAutoDsl.auto(drive, ...) with a PedroSubsystem.
+    // 'autoDsl': ValleyLib's plain AutoDsl.auto(...), driving Pedro's Follower directly.
+    builder: 'pedroAutoDsl',
+    follower: 'subsystems.drive.getFollower()', // AutoDsl: how to reach Pedro's Follower
+    followCmd: '', // AutoDsl: blank = the generated follow() helper, or e.g. new FollowCmd(robot, {path})
+    followImports: '',
+    setStartPose: true, // AutoDsl: first step sets the follower's pose to startingPose()
+    hasTarget: true, // the OpModes override target()
   },
   commands: DEFAULT_COMMANDS,
 };
+
+const T12841 = 'org.firstinspires.ftc.team12841.CompBot';
+
+/**
+ * "Fill in for" presets on Settings → Java export. Each one sets the code settings (and, where
+ * the team's code says so, the robot size and a few commands, added only if missing).
+ */
+export const CODE_PROFILES = [
+  { id: 'team2844', name: 'Team 2844 (team2844simple, PedroAutoDsl)', code: () => cloneDeep(DEFAULT_SETTINGS.code) },
+  {
+    id: 'team12841',
+    name: 'Team 12841 CompBot (plain AutoDsl)',
+    note: 'Their Constants say 18 x 18 in (marked TODO).',
+    code: () => ({
+      ...cloneDeep(DEFAULT_SETTINGS.code),
+      routinePackage: `${T12841}.autos.pedro.routines`,
+      geometryPackage: `${T12841}.autos.pedro.geometry`,
+      bluePackage: `${T12841}.autos.pedro.pointers`,
+      redPackage: `${T12841}.autos.pedro.pointers`,
+      baseClass: 'AutoBase',
+      baseImport: `${T12841}.autos.pedro.AutoBase`,
+      constantsImport: `${T12841}.Constants`,
+      drive: 'robot',
+      poseFactory: 'field()',
+      turnImports: '',
+      visionPackage: `${T12841}.vision`,
+      husky: 'husky',
+      goToImport: '',
+      extraImports: `${T12841}.autos.pedro.AutoPaths`,
+      builder: 'autoDsl',
+      follower: 'robot.getFollower()',
+      followCmd: '',
+      followImports: '',
+      setStartPose: true,
+      hasTarget: false,
+    }),
+    robot: { length: 18, width: 18 },
+    commands: [
+      { id: 'drumPower', name: 'Drum power', type: 'instant', color: '#f97316', java: 'robot.setDrumSpeedPower({power});', params: [{ key: 'power', label: 'Power', default: 0.5 }], duration: '0', requires: '', imports: '' },
+      { id: 'feederPower', name: 'Feeder power', type: 'instant', color: '#facc15', java: 'robot.setFeederMotorPower({power});', params: [{ key: 'power', label: 'Power', default: 1.0 }], duration: '0', requires: '', imports: '' },
+      { id: 'intakePower', name: 'Intake power', type: 'instant', color: '#60a5fa', java: 'robot.setIntakeMotorPower({power});', params: [{ key: 'power', label: 'Power', default: 1.0 }], duration: '0', requires: '', imports: '' },
+    ],
+  },
+];
 
 /** Floor-level field obstacles in the Pedro frame (blue design frame). */
 export function defaultZones() {

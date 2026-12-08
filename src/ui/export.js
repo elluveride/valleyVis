@@ -7,7 +7,7 @@ import { copyText, download, h, safeStorage, toast } from '../util.js';
 
 // the ones the team uses first; the rest stay available under "Other formats"
 const TABS = [
-  ['routineClass', 'Routine class', 'A full abstract routine class with the poses and paths inside it.'],
+  ['routineClass', 'Routine class', 'A full abstract routine class with the poses and paths inside it. Pick the builder below: PedroAutoDsl, or plain AutoDsl for a robot without a PedroSubsystem.'],
   ['blueOpMode', 'Blue OpMode', '@Autonomous class that picks the blue alliance and target().'],
   ['redOpMode', 'Red OpMode', '@Autonomous class that picks the red alliance and target().'],
   ['parkRoute', 'Park route (AutoPaths)', 'Paste into AutoPaths.java in place of park(f) and routeToPark(f, from, alliance). It is shared by every auto, because AutoBase drives it after each routine.'],
@@ -82,9 +82,28 @@ export function createExportDialog(overlay, app) {
     pointsBar.replaceChildren(...VISION_FILES.map(([id, label]) => h(`button.small${id === visionFile ? '.on' : ''}`, { 'data-vfile': id, text: label, onclick: () => { visionFile = id; render(); } })));
   }
 
+  // the routine exports can be built for PedroAutoDsl or plain AutoDsl
+  const BUILDER_TABS = ['routineClass', 'methods', 'teamRoutineClass'];
+  function renderBuilderBar() {
+    const { settings } = store.state;
+    pointsBar.hidden = false;
+    const pick = (v) => store.updateSettings((st) => { st.code.builder = v; });
+    const b = settings.code.builder;
+    pointsBar.replaceChildren(
+      h('span.hint', { text: 'Builder:' }),
+      h(`button.small${b !== 'autoDsl' ? '.on' : ''}`, { 'data-builder': 'pedroAutoDsl', text: 'PedroAutoDsl', title: 'PedroAutoDsl.auto(drive, ...): needs a PedroSubsystem', onclick: () => pick('pedroAutoDsl') }),
+      h(`button.small${b === 'autoDsl' ? '.on' : ''}`, { 'data-builder': 'autoDsl', text: 'AutoDsl (no PedroSubsystem)', title: 'ValleyLib\'s plain AutoDsl.auto(...), driving Pedro\'s Follower directly', onclick: () => pick('autoDsl') }),
+      h('button.small.ghost', { text: 'Settings…', onclick: () => app.openSettings('code') }),
+    );
+  }
+
   function renderPointsBar() {
     if (tab === 'visionSetup') {
       renderVisionBar();
+      return;
+    }
+    if (BUILDER_TABS.includes(tab)) {
+      renderBuilderBar();
       return;
     }
     if (tab !== 'points') {
