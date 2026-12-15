@@ -126,6 +126,31 @@ export function attachInteractions(canvas, app) {
         if (!s) return;
         if (h.kind === 'visionSpot') { s.spots[h.index] = { x: d.x, y: d.y }; s.spot = h.index; } else s.area[h.index] = { x: d.x, y: d.y };
       }, { history: false });
+    } else if (h.kind === 'autorouteEnd') {
+      const d = toDesign(real, e);
+      store.update((pr) => {
+        const s2 = findStep(pr, h.stepId);
+        if (s2) s2.end = { x: d.x, y: d.y };
+      }, { history: false });
+    } else if (h.kind === 'simBall') {
+      const d = toDesign(real, e);
+      store.update((pr) => {
+        const b = pr.sim.balls[h.index];
+        if (b) { b.x = d.x; b.y = d.y; }
+      }, { history: false });
+      store.setSimResult(null);
+    } else if (h.kind === 'simStart' || h.kind === 'simStartHeading') {
+      const startReal = drag.simStartReal || (drag.simStartReal = app.simStart());
+      store.update((pr) => {
+        const cur = pr.sim.run.start || app.simStartBlue();
+        if (h.kind === 'simStart') {
+          const d = toDesign(real, e);
+          pr.sim.run.start = { ...cur, x: d.x, y: d.y };
+        } else {
+          pr.sim.run.start = { ...cur, h: headingDeg(startReal, real, e) };
+        }
+      }, { history: false });
+      store.setSimResult(null);
     } else if (h.kind === 'parkPose' || h.kind === 'parkCorner' || h.kind === 'parkHeading') {
       const d = toDesign(real, e);
       const park = store.derived().sim.park;
@@ -257,6 +282,11 @@ export function attachInteractions(canvas, app) {
     const p = local(e);
     const real = realAt(p);
     const tool = store.state.ui.tool;
+    if (tool === 'ball') {
+      const d = toDesign(real, e);
+      app.addBall(d.x, d.y);
+      return;
+    }
     if (tool !== 'select') {
       if (tool === 'poly') {
         draft = draft?.kind === 'poly' ? draft : { kind: 'poly', pts: [] };
@@ -380,6 +410,9 @@ export function attachInteractions(canvas, app) {
       });
     } else if (h.kind === 'marker') {
       store.update((pr) => { findStep(pr, h.stepId).markers.splice(h.marker, 1); });
+    } else if (h.kind === 'simBall') {
+      store.update((pr) => { pr.sim.balls.splice(h.index, 1); });
+      store.setSimResult(null);
     } else if (h.kind === 'visionAreaVertex') {
       store.update((pr) => {
         const s = findStep(pr, h.stepId);

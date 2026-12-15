@@ -820,7 +820,7 @@ tests.offline = async (browser) => {
   await page.waitForFunction(() => !!window.valleyVis);
   const t = helpers(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForFunction(async () => (await (await caches.open('valleyvis-v4')).keys()).length >= 30, null, { timeout: 15000 });
+  await page.waitForFunction(async () => (await (await caches.open('valleyvis-v5')).keys()).length >= 30, null, { timeout: 15000 });
   await t.example('solo');
   await page.waitForTimeout(500);
   // pull the plug
@@ -1033,6 +1033,80 @@ tests.autoDsl = async (browser, url) => {
   code = await page.locator('#exportOverlay pre.code').textContent();
   check('autodsl: their OpModes have no target()', /package org\.firstinspires\.ftc\.team12841\.CompBot\.autos\.pedro\.pointers;/.test(code) && !/target\(\)/.test(code));
   check('autodsl: no page errors', page.errors.length === 0, page.errors.join(' | '));
+  await page.context().close();
+};
+
+tests.autoRoute = async (browser, url) => {
+  const page = await newPage(browser, url);
+  const t = helpers(page);
+  const n = (await t.project()).steps.length;
+  await page.click('button:has-text("+ Auto route")');
+  await page.waitForFunction(() => { const r = window.valleyVis.store.derived().resolved; const s = r.steps[r.steps.length - 1]; return s.type === 'autoroute' && s.status !== 'loading'; }, null, { timeout: 20000 });
+  const p = await t.project();
+  const step = p.steps[p.steps.length - 1];
+  check('autoroute: + Auto route adds a step after the last one', p.steps.length === n + 1 && step.type === 'autoroute');
+  const id = step.id;
+  await page.locator(`[data-key="${id}.ex"]`).fill('30');
+  await page.locator(`[data-key="${id}.ex"]`).press('Tab');
+  await page.locator(`[data-key="${id}.ey"]`).fill('72');
+  await page.locator(`[data-key="${id}.ey"]`).press('Tab');
+  await t.settle();
+  const r = await t.ev(() => { const s = window.valleyVis.store.derived().resolved.steps.slice(-1)[0]; return { status: s.status, segments: s.segments, end: s.end, len: s.geom.length, start: s.start }; });
+  check('autoroute: the team autoRoute answers with a multi-segment route to the target', r.status === 'ok' && r.segments >= 2 && near(r.end.x, 30, 0.05) && near(r.end.y, 72, 0.05), JSON.stringify(r));
+  check('autoroute: it goes around (longer than a straight line)', r.len > Math.hypot(r.start.x - 30, r.start.y - 72) + 1, JSON.stringify(r));
+  const hd = await t.handle((h) => h.kind === 'autorouteEnd');
+  check('autoroute: the target has a handle', hd.length === 1);
+  if (hd.length) {
+    await t.drag({ x: hd[0].cx, y: hd[0].cy }, await t.at(30, 60));
+    const e = (await t.project()).steps.slice(-1)[0].end;
+    check('autoroute: dragging the handle moves the target', near(Number(e.x), 30, 1) && near(Number(e.y), 60, 1), JSON.stringify(e));
+  }
+  await page.click('#btnExport');
+  const code = await page.locator('#exportOverlay pre.code').textContent();
+  check('autoroute: export is GoToCmd with a supplier calling autoRoute', /b\.command\(new GoToCmd\(subsystems\.drive, \(\) -> subsystems\.drive\.autoRoute\(subsystems\.drive\.getPose\(\), autoRoute\d+Target\)\)\);/.test(code), code.split('\n').filter((l) => /autoRoute/.test(l)).join(' / '));
+  check('autoroute: no page errors', page.errors.length === 0, page.errors.join(' | '));
+  await page.context().close();
+};
+
+tests.sim = async (browser, url) => {
+  const page = await newPage(browser, url);
+  const t = helpers(page);
+  await page.click('#tabs button[data-tab="sim"]');
+  await page.waitForSelector('[data-key="sim.run"]:not([disabled])', { timeout: 20000 });
+  const card = await page.locator('#tabBody').innerText();
+  check('sim: shows which team commit it runs', /ValleyX\/FtcRobotController @ [0-9a-f]{7}/.test(card), card.slice(0, 200));
+  await page.click('[data-key="sim.place.pollen"]');
+  for (const [x, y] of [[104, 104], [110, 112]]) { const q = await t.at(x, y); await page.mouse.click(q.x, q.y); }
+  await page.keyboard.press('Escape');
+  let balls = (await t.project()).sim.balls;
+  check('sim: clicking with + Pollen places pollen', balls.length === 2 && balls.every((b) => b.type === 'pollen') && near(balls[0].x, 104, 1) && near(balls[0].y, 104, 1), JSON.stringify(balls));
+  const hd = await t.handle((h) => h.kind === 'simBall');
+  check('sim: each ball has a handle', hd.length === 2);
+  await t.drag({ x: hd[1].cx, y: hd[1].cy }, await t.at(112, 116));
+  balls = (await t.project()).sim.balls;
+  check('sim: a ball can be dragged', near(balls[1].x, 112, 1) && near(balls[1].y, 116, 1), JSON.stringify(balls[1]));
+  for (const [k, v] of [['sim.sx', '124'], ['sim.sy', '100'], ['sim.sh', '180']]) {
+    await page.locator(`[data-key="${k}"]`).fill(v);
+    await page.locator(`[data-key="${k}"]`).press('Tab');
+  }
+  await page.locator('[data-key="sim.seconds"]').fill('10').catch(() => {});
+  await page.locator('[data-key="sim.seconds"]').press('Tab').catch(() => {});
+  await page.click('[data-key="sim.run"]');
+  await page.waitForFunction(() => !!window.valleyVis.store.simResult, null, { timeout: 20000 });
+  const res = await t.ev(() => { const r = window.valleyVis.store.simResult; return { ok: r.ok, crash: r.crash, states: [...new Set(r.frames.map((f) => f.state))], kinds: [...new Set(r.events.map((e) => e.kind))] }; });
+  check('sim: the FSM run goes SEARCH → INTAKE → FULL', res.ok && !res.crash && ['SEARCH', 'INTAKE', 'FULL'].every((s) => res.states.includes(s)), JSON.stringify(res));
+  check('sim: it picks up and shoots', res.kinds.includes('intake') && res.kinds.includes('shot'), JSON.stringify(res.kinds));
+  const text = await page.locator('#tabBody').innerText();
+  check('sim: the summary counts pickups and shots', /picked up · \d+ shot/.test(text));
+  await t.ev(() => window.valleyVis.seek(1.5));
+  await t.settle();
+  const timeline = await page.locator('#playback').innerText().catch(() => '');
+  check('sim: the timeline shows the states', /INTAKE|FULL|SEARCH/.test(timeline), timeline.slice(0, 120));
+  // the scenario is saved with the routine
+  await page.reload();
+  await page.waitForFunction(() => !!window.valleyVis);
+  check('sim: balls survive a reload', (await t.project()).sim.balls.length === 2);
+  check('sim: no page errors', page.errors.length === 0, page.errors.join(' | '));
   await page.context().close();
 };
 

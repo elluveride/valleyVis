@@ -266,3 +266,18 @@ dl.keys dd { margin: 0; color: var(--muted); }
   .modal .body { flex-direction: column; }
   .modal nav.side { width: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* ---------- Sim tab ---------- */
+.grid4 { display: grid; grid-template-columns: 14px 1.4fr 1fr 1fr auto; gap: 6px; align-items: end; margin-top: 6px; }
+.grid4 .chip { width: 12px; height: 12px; border-radius: 50%; }
+.events { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; margin-top: 6px; }
+.event { display: grid; grid-template-columns: 54px 74px 1fr; gap: 6px; text-align: left; font-size: 12px; padding: 3px 6px; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--text); }
+.event:hover { border-color: var(--muted); }
+.event .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+.event.state .k { color: #22d3ee; }
+.event.intake .k { color: #60a5fa; }
+.event.shot .k { color: #fb923c; }
+.event.canceled .k, .event.crash .k { color: #f87171; font-weight: 600; }
+pre.code.small { font-size: 11px; max-height: 140px; margin: 4px 0 0; white-space: pre-wrap; }
+details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 6px 0; }
+.strip .mark { position: absolute; top: 2px; transform: translateX(-50%); font-size: 11px; line-height: 14px; pointer-events: auto; }

@@ -1,6 +1,6 @@
 # ValleyVis
 
-An auto path visualizer for **ValleyLib 2.0.0 + Pedro Pathing 3.0.1** on the FTC **BIOBUZZ** field. It works like the Pedro Pathing Visualizer, and it exports Java you can paste straight into a `team2844simple`-style auto (`AutoBase` + `PedroAutoDsl`).
+An auto path visualizer for **ValleyLib 2.0.0 + Pedro Pathing 3.0.x** on the FTC **BIOBUZZ** field. It works like the Pedro Pathing Visualizer, and it exports Java you can paste straight into a `team2844simple`-style auto (`AutoBase` + `PedroAutoDsl`).
 
 Everything is editable:
 - **Paths:** lines, Bézier curves with any number of control points, and multi-segment paths.
@@ -8,7 +8,8 @@ Everything is editable:
 - **Speed:** max speed and timeout per path.
 - **Actions between moves:** subsystem commands and instant code, run alone or in parallel, with optional timeouts.
 - **Actions during a move:** commands that run for the whole path (`deadlineWith`), and **markers** that fire at a % of the path.
-- **Other steps:** wait times, turns in place (`TurnToCmd`), and raw Java.
+- **Other steps:** wait times, turns in place (`TurnToCmd`), **auto routes** (the team's own `DriveSubsystem.autoRoute()`, run in the page), and raw Java.
+- **Sim tab:** put pollen and nectar on the field and run the team's real code (the `DetectionFactory` state machine, or any `@Autonomous` OpMode) against a simulated robot, webcam, intake and shooter.
 - **Keep-out zones:** rectangles, circles and polygons. Each has a "stay at least *x* in away" clearance measured from the robot's **edge** (rotated L × W footprint).
 - **Settings page:** robot size, motion estimates, match timing, named constants, field points, the command library and every Java name and package.
 
@@ -43,6 +44,8 @@ Then open <http://localhost:8000>. Any static host works, because ES modules nee
 | See what the robot is doing | While playing or scrubbing, the bottom-right of the field shows the current step and the commands running at that moment. |
 | Use it at a competition | After one visit the site works **offline**, and browsers offer to install it as an app. |
 | Pick up a ball it finds itself | Add a **+ Pickup** step. The robot looks with a HuskyLens, turns toward the search area if nothing is in view, then drives at the nearest ball of that color and stops with it at the intake. Drag the ● practice spot to see how it behaves with the ball in different places (the robot goes wherever the real ball is), and the ■ corners to set where balls count. Paths after a pickup are built from wherever the robot ended up. See *HuskyLens pickups* below. |
+| Drive somewhere without drawing the path | Add a **+ Auto route** step and set (or drag) its target. The preview is the team's own `DriveSubsystem.autoRoute()` (compiled from the team repo, see *Sim tab*), so it goes around the hive and flowers exactly like the robot will. It exports as `new GoToCmd(drive, () -> drive.autoRoute(drive.getPose(), target))`, so it plans from wherever the robot really is. |
+| Put balls on the field and run the detection code | Open the **Sim** tab, click **+ Pollen** (or nectar) and click the field. Pick what to run (the `DetectionFactory` state machine from a start pose you drag, or one of the team's OpModes) and press **Run simulation**. Scrub the timeline: it shows the states (SEARCH / INTAKE / FULL), what the webcam tracked, pickups (●), shots (▲) and canceled commands (✕). See *Sim tab* below. |
 | Change where the robot parks | Click the **Park** card (or the dashed park route, or the *park* block on the timeline). Drag the park pose, its heading knob, or a corridor corner, or type values. Then use *Export → Park route (AutoPaths)* and paste it into `AutoPaths.java`, because the park is shared by every auto. *Reset to team code* puts it back. |
 | Measure a distance | Turn on **Ruler** (top-right of the field) and drag between two spots. Esc puts it away. |
 | See all shortcuts | Press **?**. |
@@ -67,6 +70,32 @@ Markers export as `drive.follow(path).deadlineWith(Commands.sequence(Commands.wa
 - **What the robot does:** it looks along its heading; if nothing is there it turns toward the search area in steps (looking the whole time), then sweeps the other way. Once it sees a ball of the right color inside the search area, it drives at it nose-first and stops `reach` short of it (half the robot length by default, so the ball is at the bumper). It re-aims if the ball turns out to be somewhere else until the last few inches, where the ball drops out of view. It ignores the other alliance's nectar and anything outside the area.
 - **Timing:** the timeline shows how long the preview took and, hatched, how long it could take if it has to give up (the step's timeout). The Problems tab warns if that worst case would run past AutoBase's 20 s.
 - **No ball sensor yet:** the pickup ends when the robot reaches the ball. If you add a sensor later, type its check (for example `subsystems.intake.hasBall()`) in *Settings → Camera → Ball-in check* and the pickup also ends as soon as it is true.
+
+### Sim tab (the team's real code)
+
+The Sim tab and the Auto route step run the **team's own Java** in the browser. `teamsim/build.sh` takes `Team2844_Season2026` from [ValleyX/FtcRobotController](https://github.com/ValleyX/FtcRobotController) (`team2844simple` without the TeleOps, plus `team2844global`), Pedro Pathing and ValleyLib at the versions the team's Gradle files ask for, and small stand-ins for the FTC SDK (`teamsim/shims/`), and compiles it all to one JavaScript module with [TeaVM](https://teavm.org). Nothing is rewritten by hand: `DetectionFactory`, `DriveSubsystem.autoRoute()`, `AutoBase`, `TrackCmd`, `ShootCmd`, the camera code and the color ranges run as they are. The card at the top of the tab shows which commit it was built from.
+
+What is simulated (`teamsim/harness/`):
+- **Drive:** mecanum mixing from Pedro's `Mecanum`, max speeds from the team's `foresightConfig`, 0.12 s of lag. Odometry is perfect (the Pinpoint reads the true pose).
+- **Webcam:** the team's `CameraBuilder` numbers (640×360, tilt, field of view, height, offset). Every ball in view becomes a blob with the size and position a pinhole camera would see, 0.08 s late and with 0.7 px of noise, and goes through the team's `ColorBlobLocatorProcessor` filters (area, aspect ratio, circularity). So the range limit you see is the team's `MIN_AREA`.
+- **Intake, transfer, shooter:** a ball touching the front bumper is taken while the intake runs; the transfer feeds one every 0.35 s when the gate is open; the flywheel spins up with a 0.6 s lag (change it under *Simulated robot*).
+- **Time:** simulated. `System.nanoTime()`, `currentTimeMillis()` and `Thread.sleep()` in all of the code read and advance the sim clock, so a 30 s auto runs in about 0.2 s.
+
+It also logs things the robot would not tell you: every command the scheduler cancels, and every time `autoRoute()` returns `null` (start or target inside an obstacle once the robot's size and `SAFETY_MARGIN` are added), which makes the `GoToCmd` or `TrackCmd` asking for it do nothing.
+
+**Updating it after you change robot code:**
+- Push your code, then on GitHub open *Actions → Update the team simulator → Run workflow* (`.github/workflows/teamsim.yml`). It rebuilds, runs the tests and publishes the site, and only commits when the team code changed. It also runs every night.
+- Or build it yourself (needs git, curl, node 20+, a JDK 17+ and Maven):
+
+  ```bash
+  teamsim/build.sh                       # newest master from GitHub
+  teamsim/build.sh ~/FtcRobotController  # your checkout, including changes you have not pushed
+  TEAM_REF=my-branch teamsim/build.sh    # another branch
+  ```
+
+  It writes `assets/teamsim/` (about 390 KB) in roughly 10 seconds. Reload the page.
+
+`teamsim/generate.mjs` finds what to run by reading the code: `@Autonomous` OpModes, the class with `getStateMachine()` and its states, `AutoPaths` poses, the webcam builder chain and `ProcessorFactory`'s filters. If you rename things it warns in the build log and in the Sim tab card instead of failing.
 
 ### Field frame
 
@@ -155,5 +184,9 @@ Code map (`src/`):
 - `render.js` / `interact.js`: canvas
 - `ui/`: panels and dialogs
 - `presets.js`: the team's existing Up / Solo / Down routines, rebuilt for comparison
+- `teamsim.js`: loads the compiled team code (`assets/teamsim/`) and calls `autoRoute()` / `simulate()`
+- `simplay.js` / `simrender.js` / `ui/simtab.js`: Sim tab playback, field drawing and panel
+
+`teamsim/` holds the simulator build: `build.sh`, `generate.mjs` (assembles the sources and writes the glue code), `shims/` (FTC SDK stand-ins), `harness/` (the simulated world and the JS entry points) and `pom.xml` (TeaVM).
 
 `sw.js` (repo root) is the offline cache. It lists every app file; `tests/offline.test.js` fails if a new file is missing from the list.

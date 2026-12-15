@@ -16,6 +16,9 @@ const SECTIONS = [
     ['Click the park route', 'Edit where the robot parks: drag the pose, its knob, or a corridor corner'],
     ['Pickup step selected', 'Drag the ● ball to try other spots and the ■ corners to change the search area; right-click removes one'],
     ['Camera button', 'Show what the HuskyLens can see from the robot at the playhead'],
+    ['Auto route step selected', 'Drag the ● target; the route is the team code\'s own autoRoute() around the hives and flowers'],
+    ['Sim tab: + Pollen / + Our nectar / + Their nectar', 'Click the field to drop balls; drag one to move it, right-click to remove it'],
+    ['Sim tab: drag the start robot', 'Move where the state machine starts; drag its knob to aim it'],
   ]],
   ['Keyboard', [
     ['Space', 'Play / pause'],
@@ -35,6 +38,7 @@ const SECTIONS = [
     ['Routines', 'Every routine is saved in this browser as you edit. Use Share for a link, or save a file to keep in the repo.'],
     ['Problems tab', 'Lists anything that would crash on the robot, hit a keep-out zone, or run past the timeout.'],
     ['Timing', 'Times are estimates. Tune Settings → Motion against a stopwatch.'],
+    ['Sim tab', 'Runs the team\'s real code (DetectionFactory or any @Autonomous OpMode, compiled from ValleyX/FtcRobotController) on a simulated field with the balls you placed. The webcam, intake and shooter are simulated; odometry is perfect. Scrub the timeline to see states, what the camera tracked, pickups and shots.'],
     ['Pickups', 'A pickup finds a ball with the HuskyLens: it looks, turns toward the search area if nothing is in view, then drives at the ball. Practice spots are only for the preview. Check the camera numbers with the HuskyLensCheck OpMode (Export → Vision setup) before trusting it.'],
   ]],
 ];

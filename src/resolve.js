@@ -7,6 +7,7 @@ import { makeInterpolator, validatePiecewise } from './heading.js';
 import { BALLS } from './camera.js';
 import { pointInPoly } from './collision.js';
 import { planPickup } from './vision.js';
+import { autoRoute as teamAutoRoute } from './teamsim.js';
 
 export function symbolTable(settings) {
   const values = { L: settings.robot.length, W: settings.robot.width };
@@ -205,6 +206,46 @@ function resolvePath(step, ctx) {
   return { type: 'path', id: step.id, raw: step, start, end: endPose, segPts, geom, interp, desc, maxSpeed, timeout, during, markers, issues };
 }
 
+/**
+ * An auto-route step: the team's own DriveSubsystem.autoRoute(start, end) (compiled into the
+ * page), which steers around the obstacles in their GlobalConstants. Followed with a tangent
+ * heading, as autoRoute builds it.
+ */
+function resolveAutoRoute(step, ctx) {
+  const { ev, frame, settings } = ctx;
+  const issues = [];
+  const start = { ...ctx.pose };
+  const target = frame.point(ev(step.end?.x ?? 72, 'End x', step.id), ev(step.end?.y ?? 72, 'End y', step.id));
+  const res = teamAutoRoute(start, { ...target, h: 0 });
+  let pts;
+  let status;
+  if (res === undefined) {
+    status = 'loading';
+    pts = [{ x: start.x, y: start.y }, target];
+    issues.push({ level: 'info', stepId: step.id, msg: 'Loading the team code: until autoRoute answers, this shows a straight line.' });
+  } else if (!res.route) {
+    status = 'none';
+    pts = [{ x: start.x, y: start.y }, { x: start.x + 0.01, y: start.y }];
+    issues.push({ level: 'error', stepId: step.id, msg: `The team's autoRoute finds no way from here to there (it returns null${res.error ? `: ${res.error.split('\n')[0]}` : ''}), so GoToCmd does nothing and the robot stays where it is.` });
+  } else {
+    status = 'ok';
+    pts = res.route.points.map(([x, y]) => ({ x, y }));
+  }
+  const segs = [];
+  for (let i = 0; i + 1 < pts.length; i++) if (Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) > 1e-6) segs.push([pts[i], pts[i + 1]]);
+  if (!segs.length) segs.push([pts[0], { x: pts[0].x + 0.01, y: pts[0].y }]);
+  const geom = buildPath(segs);
+  const interp = makeInterpolator({ k: 'tangent', rev: false }, geom);
+  const last = segs[segs.length - 1][1];
+  const end = status === 'none' ? { ...start } : { x: last.x, y: last.y, h: interp(1) };
+  const speedRaw = step.maxSpeed === null || step.maxSpeed === undefined || step.maxSpeed === '' ? null : ev(step.maxSpeed, 'Max speed', step.id);
+  if (speedRaw !== null && !(speedRaw > 0)) issues.push({ level: 'error', stepId: step.id, throws: true, msg: 'Max speed must be greater than 0 (ValleyLib throws IllegalArgumentException). Leave it blank for full speed.' });
+  const timeout = step.timeout === null || step.timeout === undefined || step.timeout === '' ? null : ev(step.timeout, 'Timeout', step.id);
+  const during = (step.during || []).map((r) => resolveCommand(r, settings, ev, step.id));
+  const joints = status === 'ok' ? (res.route.joints || []).map(([x, y]) => ({ x, y })) : [];
+  return { type: 'autoroute', id: step.id, raw: step, start, target, end, points: pts, joints, status, segments: res?.route?.segments ?? 0, geom, interp, maxSpeed: speedRaw > 0 ? speedRaw : null, timeout, during, markers: [], issues };
+}
+
 function resolveVision(step, ctx) {
   const { ev, frame, settings } = ctx;
   const cam = settings.camera;
@@ -277,6 +318,9 @@ export function resolveProject(project, settings, alliance = 'blue') {
       pose = { ...r.end };
     } else if (step.type === 'vision') {
       r = resolveVision(step, ctx);
+      pose = { ...r.end };
+    } else if (step.type === 'autoroute') {
+      r = resolveAutoRoute(step, ctx);
       pose = { ...r.end };
     } else if (step.type === 'wait') {
       r = { type: 'wait', id: step.id, raw: step, seconds: Math.max(0, ev(step.seconds ?? 0, 'Wait', step.id)), pose: { ...pose }, issues: [] };

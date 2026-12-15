@@ -1,12 +1,14 @@
 // Offline support. Network first, so an online visit always gets the newest files; the cache
 // is only used when the network is down or too slow (competition venues, captive portals).
-const CACHE = 'valleyvis-v4';
+const CACHE = 'valleyvis-v5';
 const SHELL = [
   "./",
   "assets/field-biobuzz.webp",
   "assets/icon-192.png",
   "assets/icon-512.png",
   "assets/icon.svg",
+  "assets/teamsim/manifest.json",
+  "assets/teamsim/teamsim.js",
   "index.html",
   "manifest.webmanifest",
   "src/camera.js",
@@ -27,8 +29,11 @@ const SHELL = [
   "src/resolve.js",
   "src/schema.js",
   "src/share.js",
+  "src/simplay.js",
+  "src/simrender.js",
   "src/simulate.js",
   "src/store.js",
+  "src/teamsim.js",
   "src/ui/export.js",
   "src/ui/fields.js",
   "src/ui/help.js",
@@ -36,6 +41,7 @@ const SHELL = [
   "src/ui/problems.js",
   "src/ui/routine.js",
   "src/ui/settings.js",
+  "src/ui/simtab.js",
   "src/ui/timeline.js",
   "src/ui/zones.js",
   "src/util.js",

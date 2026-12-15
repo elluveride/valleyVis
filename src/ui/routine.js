@@ -16,6 +16,7 @@ const STEP_META = {
   turn: { icon: '⟳', label: 'Turn', color: '#c084fc' },
   java: { icon: '{ }', label: 'Java', color: '#94a3b8' },
   vision: { icon: '◎', label: 'Pickup', color: '#22d3ee' },
+  autoroute: { icon: '↝', label: 'Auto route', color: '#a78bfa' },
 };
 
 const HEADING_MODES = [
@@ -50,6 +51,7 @@ export function stepTitle(step) {
   if (step.type === 'wait') return `Wait ${step.seconds ?? 0} s`;
   if (step.type === 'turn') return `Turn to ${step.h ?? 0}°`;
   if (step.type === 'vision') return `${step.target || 'pollen'} (${step.name || 'pickup'})`;
+  if (step.type === 'autoroute') return `to (${step.end?.x}, ${step.end?.y})`;
   return 'Java';
 }
 
@@ -430,6 +432,39 @@ function visionEditor(app, step, m, item, rstep) {
   return body;
 }
 
+function autoRouteEditor(app, step, m, item, rstep) {
+  const key = step.id;
+  const body = [];
+  body.push(h('div.hint', { text: 'Drives to the target with the team\'s own DriveSubsystem.autoRoute(), which goes around the hive and flowers (the boxes in GlobalConstants.COLLISIONS) and rounds the corners. The robot faces where it drives (tangent heading), so there is no end heading. Exports as GoToCmd(drive, () -> drive.autoRoute(drive.getPose(), target)).' }));
+  body.push(fld('Name (comment in Java)', textInput(app, `${key}.name`, step.name, (v, o) => m((s) => { s.name = v; }, o), { mono: true })));
+  body.push(h('div.section-title', { text: 'Target (blue frame)' }));
+  body.push(h('div.grid3', {}, [
+    fld('x', exprInput(app, `${key}.ex`, step.end?.x, (v, o) => m((s) => { s.end = { ...s.end, x: v }; }, o))),
+    fld('y', exprInput(app, `${key}.ey`, step.end?.y, (v, o) => m((s) => { s.end = { ...s.end, y: v }; }, o))),
+    pointPicker(app, `${key}.pick`, (pt) => m((s) => { s.end = { x: pt.x, y: pt.y }; })),
+  ]));
+  body.push(h('div.grid2', {}, [
+    fld('Max speed (0–1, blank = full)', numInput(app, `${key}.speed`, step.maxSpeed ?? '', (v, o) => m((s) => { s.maxSpeed = v; }, o), { step: 0.05, min: 0.05, max: 1, allowEmpty: true })),
+    fld('Timeout s (blank = none)', numInput(app, `${key}.timeout`, step.timeout ?? '', (v, o) => m((s) => { s.timeout = v; }, o), { step: 0.25, min: 0, allowEmpty: true })),
+  ]));
+  body.push(h('div.section-title', { text: 'While driving (deadlineWith)' }));
+  const during = h('div.sub');
+  (step.during || []).forEach((r, i) => during.append(cmdRefEditor(app, `${key}.during${i}`, r, (fn, o) => m((s) => fn(s.during[i]), o), () => m((s) => { s.during.splice(i, 1); }))));
+  during.append(h('button.small', { text: '+ run during the drive', onclick: () => m((s) => {
+    const lib = app.store.state.settings.commands;
+    const pick = lib.find((c) => c.id === 'intakeTransfer') || lib[0];
+    (s.during = s.during || []).push({ lib: pick?.id, params: {} });
+  }) }));
+  body.push(during);
+  if (rstep && item) {
+    const text = rstep.status === 'ok'
+      ? `${rstep.segments} piece${rstep.segments === 1 ? '' : 's'} · ${rstep.geom.length.toFixed(1)} in · ${(item.t1 - item.t0).toFixed(2)} s · ends facing ${displayDeg(app.store.derived().resolved.frame.heading(rstep.end.h))}°`
+      : rstep.status === 'loading' ? 'waiting for the team code…' : 'no route';
+    body.push(h('div.stat', { text }));
+  }
+  return body;
+}
+
 function stepEditor(app, step, d) {
   const m = mut(app, step.id);
   const item = d.sim.items.find((i) => i.stepId === step.id);
@@ -437,6 +472,7 @@ function stepEditor(app, step, d) {
   if (step.type === 'path') return pathEditor(app, step, m, item, rstep);
   if (step.type === 'action') return actionEditor(app, step, m);
   if (step.type === 'vision') return visionEditor(app, step, m, item, rstep);
+  if (step.type === 'autoroute') return autoRouteEditor(app, step, m, item, rstep);
   if (step.type === 'wait') return [fld('Seconds', exprInput(app, `${step.id}.sec`, step.seconds, (v, o) => m((s) => { s.seconds = v; }, o)))];
   if (step.type === 'turn') {
     return [
@@ -531,7 +567,11 @@ function newStep(app, type) {
   } else if (type === 'action') step = { id, type: 'action', label: '', cmds: [{ lib: lib[0]?.id, params: {} }], timeout: null };
   else if (type === 'wait') step = { id, type: 'wait', seconds: 1 };
   else if (type === 'turn') step = { id, type: 'turn', h: Math.round(pose.hDeg + 90) };
-  else if (type === 'vision') {
+  else if (type === 'autoroute') {
+    const k = steps.filter((s) => s.type === 'autoroute').length + 1;
+    const park = store.state.settings.points.find((p) => p.name === 'park');
+    step = { id, type: 'autoroute', name: `autoRoute${k}`, end: park ? { x: park.x, y: park.y } : towardCenter(pose, 48), maxSpeed: null, timeout: null, during: [] };
+  } else if (type === 'vision') {
     const k = steps.filter((s) => s.type === 'vision').length + 1;
     const hr = (pose.hDeg * Math.PI) / 180;
     const ahead = { x: roundTo(Math.min(138, Math.max(6, pose.x + Math.cos(hr) * 30)), 0.5), y: roundTo(Math.min(138, Math.max(6, pose.y + Math.sin(hr) * 30)), 0.5) };
@@ -702,6 +742,7 @@ export function renderRoutineTab(container, app) {
     h('button', { text: '+ Wait', onclick: () => newStep(app, 'wait') }),
     h('button', { text: '+ Turn', onclick: () => newStep(app, 'turn') }),
     h('button', { text: '+ Pickup', title: 'Find a ball with the HuskyLens and drive to it', onclick: () => newStep(app, 'vision') }),
+    h('button', { text: '+ Auto route', title: 'Drive somewhere with the team\'s autoRoute(), around the obstacles', onclick: () => newStep(app, 'autoroute') }),
     h('button', { text: '+ Java', onclick: () => newStep(app, 'java') }),
   ]));
   container.append(h('div.hint', { html: 'Field: drag ● points and ■ control points, drag the knob to aim, <b>double-click</b> a selected path to add a control point, <b>right-click</b> a control point to remove it. <b>Shift</b> = no snapping. <b>Space</b> = play.' }));

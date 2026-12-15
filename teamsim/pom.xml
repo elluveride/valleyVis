@@ -1,0 +1,43 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <!-- Builds ValleyVis's team simulator: the team's Java (plus Pedro Pathing and ValleyLib) compiled
+       to JavaScript with TeaVM. Run teamsim/build.sh rather than Maven directly: it gathers the sources. -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.valleyvis</groupId>
+  <artifactId>teamsim</artifactId>
+  <version>1</version>
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <teavm.version>0.12.3</teavm.version>
+    <sim.src>${project.basedir}/build/src</sim.src>
+  </properties>
+  <dependencies>
+    <dependency><groupId>org.teavm</groupId><artifactId>teavm-classlib</artifactId><version>${teavm.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.teavm</groupId><artifactId>teavm-jso</artifactId><version>${teavm.version}</version><scope>provided</scope></dependency>
+  </dependencies>
+  <build>
+    <sourceDirectory>${sim.src}</sourceDirectory>
+    <directory>${project.basedir}/build/target</directory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version>
+        <configuration><compilerArgs><arg>-nowarn</arg></compilerArgs><showWarnings>false</showWarnings></configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.teavm</groupId><artifactId>teavm-maven-plugin</artifactId><version>${teavm.version}</version>
+        <executions><execution><goals><goal>compile</goal></goals><phase>process-classes</phase>
+          <configuration>
+            <mainClass>com.valleyvis.sim.TeamSim</mainClass>
+            <targetDirectory>${project.basedir}/build/target/js</targetDirectory>
+            <targetFileName>teamsim.js</targetFileName>
+            <targetType>JAVASCRIPT</targetType>
+            <jsModuleType>ES2015</jsModuleType>
+            <minifying>true</minifying>
+            <optimizationLevel>ADVANCED</optimizationLevel>
+            <sourceMapsGenerated>false</sourceMapsGenerated>
+            <debugInformationGenerated>false</debugInformationGenerated>
+          </configuration></execution></executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

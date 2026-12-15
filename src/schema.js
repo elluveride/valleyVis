@@ -108,6 +108,12 @@ function step(s) {
       return { id, type: 'turn', h: val(s.h, 0) };
     case 'java':
       return { id, type: 'java', code: str(s.code), duration: val(s.duration, 0) };
+    case 'autoroute':
+      return {
+        id, type: 'autoroute', name: str(s.name, 'autoRoute'), end: point(isObj(s.end) ? s.end : {}),
+        maxSpeed: optVal(s.maxSpeed), timeout: optVal(s.timeout),
+        during: (Array.isArray(s.during) ? s.during : []).map(cmdRef).filter(Boolean),
+      };
     case 'vision': {
       const area = (Array.isArray(s.area) ? s.area : []).filter(isObj).map((p) => point(p));
       const spots = (Array.isArray(s.spots) ? s.spots : []).filter(isObj).map((p) => point(p));
@@ -170,6 +176,32 @@ export function normalizeProject(raw) {
     start: { name: 'start', x: val(start.x, '72+L/2'), y: val(start.y, '144-W/2'), h: val(start.h, -90) },
     steps: uniqueIds((Array.isArray(p.steps) ? p.steps : []).map(step).filter(Boolean), 'step'),
     zones: Array.isArray(p.zones) ? uniqueIds(p.zones.map(zone).filter(Boolean), 'zone') : defaultZones(),
+    sim: simScenario(p.sim),
+  };
+}
+
+/** The Sim tab's scenario: balls on the field (blue frame) and what to run. */
+export function simScenario(raw) {
+  const s = isObj(raw) ? raw : {};
+  const run = isObj(s.run) ? s.run : {};
+  const clampNum = (v, d, lo, hi) => (isNum(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  const balls = (Array.isArray(s.balls) ? s.balls : [])
+    .filter((b) => isObj(b) && isNum(b.x) && isNum(b.y))
+    .map((b) => ({ id: str(b.id, ''), type: ['pollen', 'ours', 'theirs'].includes(b.type) ? b.type : 'pollen', x: clampNum(b.x, 72, -12, 156), y: clampNum(b.y, 72, -12, 156) }));
+  const startRaw = isObj(run.start) ? run.start : null;
+  return {
+    balls: uniqueIds(balls, 'ball'),
+    run: {
+      what: str(run.what, 'fsm') || 'fsm',
+      side: run.side === 'audience' ? 'audience' : 'back',
+      start: startRaw && isNum(startRaw.x) && isNum(startRaw.y) ? { x: startRaw.x, y: startRaw.y, h: isNum(startRaw.h) ? startRaw.h : 0 } : null,
+      seconds: clampNum(run.seconds, 30, 1, 60),
+      preload: Math.round(clampNum(run.preload, 0, 0, 3)),
+      noisePx: clampNum(run.noisePx, 0.7, 0, 20),
+      latency: clampNum(run.latency, 0.08, 0, 1),
+      flywheelLag: clampNum(run.flywheelLag, 0.6, 0.05, 3),
+      capacity: Math.round(clampNum(run.capacity, 3, 1, 6)),
+    },
   };
 }
 

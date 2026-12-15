@@ -19,6 +19,10 @@ import { renderRoutineTab, stepTitle } from './ui/routine.js';
 import { createSettingsPage } from './ui/settings.js';
 import { createTimeline } from './ui/timeline.js';
 import { renderZonesTab, toolHint } from './ui/zones.js';
+import { addBallAt, renderSimTab } from './ui/simtab.js';
+import { simStartPose } from './simrender.js';
+import { frameIndex, playEnd, simPlayback } from './simplay.js';
+import { loadTeamSim, onTeamSim } from './teamsim.js';
 import { copyText, download, h, toast } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -66,6 +70,21 @@ function draw() {
 let nowSignature = '';
 function updateNow() {
   const el = $('nowReadout');
+  const run = simPlayback(store);
+  if (run) {
+    const f = run.frames[frameIndex(run, store.playback.time)];
+    const sig = `sim|${f.t}`;
+    if (sig === nowSignature) return;
+    nowSignature = sig;
+    el.replaceChildren(
+      h('span.what', { text: f.state ? `State ${f.state}` : `Follower: ${f.follower}` }),
+      ...(f.intake > 0.1 ? [h('span.state', { text: 'intake', style: { background: '#3b82f6' } })] : f.intake < -0.1 ? [h('span.state', { text: 'outtake', style: { background: '#64748b' } })] : []),
+      ...(f.transfer > 0.1 ? [h('span.state', { text: 'transfer', style: { background: '#93c5fd' } })] : []),
+      ...(f.rpm > 200 ? [h('span.state', { text: `${f.rpm} rpm`, style: { background: '#f97316' } })] : []),
+      ...(f.held ? [h('span.state', { text: `${f.held} held`, style: { background: '#facc15' } })] : []),
+    );
+    return;
+  }
   const { sim } = store.derived();
   const active = sim.activeAt(store.playback.time);
   let what = '';
@@ -109,7 +128,7 @@ function playLoop(ts) {
   if (!pb.playing) return;
   if (lastTs !== null) {
     pb.time += ((ts - lastTs) / 1000) * pb.speed;
-    const end = store.derived().sim.end;
+    const end = playEnd(store);
     if (pb.time >= end) {
       if (pb.loop) pb.time = 0;
       else {
@@ -133,7 +152,7 @@ const app = {
   },
   togglePlay() {
     const pb = store.playback;
-    const end = store.derived().sim.end;
+    const end = playEnd(store);
     if (!pb.playing && pb.time >= end - 1e-6) pb.time = 0;
     pb.playing = !pb.playing;
     lastTs = null;
@@ -141,7 +160,7 @@ const app = {
     else requestRender();
   },
   seek(t) {
-    const end = store.derived().sim.end;
+    const end = playEnd(store);
     store.playback.time = Math.max(0, Math.min(end, t));
     requestRender();
   },
@@ -157,7 +176,7 @@ const app = {
     const r = store.resolvedBlue();
     const pose = index <= 0 ? r.start : (() => {
       const s = r.steps[Math.min(index, r.steps.length) - 1];
-      return s.type === 'path' || s.type === 'turn' || s.type === 'vision' ? s.end : s.pose;
+      return s.type === 'path' || s.type === 'turn' || s.type === 'vision' || s.type === 'autoroute' ? s.end : s.pose;
     })();
     return { x: pose.x, y: pose.y, hDeg: displayDeg(pose.h) };
   },
@@ -177,6 +196,17 @@ const settingsPage = createSettingsPage($('settingsOverlay'), app);
 const exportDialog = createExportDialog($('exportOverlay'), app);
 const help = createHelp($('helpOverlay'));
 app.openExport = (tab) => exportDialog.open(tab);
+app.addBall = (x, y) => addBallAt(app, x, y);
+app.simStart = () => simStartPose(store);
+app.simStartBlue = () => {
+  const s = simStartPose(store);
+  const b = store.derived().resolved.frame.pose(s.x, s.y, displayDeg(s.h)); // the alliance mirror is its own inverse
+  return { x: b.x, y: b.y, h: displayDeg(b.h) };
+};
+onTeamSim(() => store.refresh());
+// routines with auto-route steps need the team code to draw them
+if (store.state.project.steps.some((st) => st.type === 'autoroute')) loadTeamSim();
+store.subscribe((kind) => { if (kind === 'project' && store.state.project.steps.some((st) => st.type === 'autoroute')) loadTeamSim(); });
 app.openSettings = (sec) => settingsPage.open(sec);
 interactions = attachInteractions(canvas, app);
 
@@ -188,6 +218,7 @@ function renderSidebar() {
   preserveFocus(tabBody, () => {
     tabBody.replaceChildren();
     if (ui.tab === 'zones') renderZonesTab(tabBody, app);
+    else if (ui.tab === 'sim') renderSimTab(tabBody, app);
     else if (ui.tab === 'problems') renderProblemsTab(tabBody, app);
     else renderRoutineTab(tabBody, app);
   });
@@ -329,7 +360,7 @@ store.subscribe((kind, opts = {}) => {
     syncHeader();
     return;
   }
-  if (kind !== 'ui' || opts.patch?.alliance || opts.patch?.selectedStepId !== undefined) timeline.rebuild();
+  if (kind !== 'ui' || opts.patch?.alliance || opts.patch?.selectedStepId !== undefined || opts.patch?.simResult || opts.patch?.tab) timeline.rebuild();
   if (opts.source !== 'sidebar' && opts.source !== 'header') renderSidebar();
   else updateBadge(); // keep the problem count honest while typing
   if (kind === 'settings' && settingsPage.isOpen() && opts.source !== 'settings') settingsPage.rerender();

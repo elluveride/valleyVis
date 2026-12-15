@@ -4,6 +4,8 @@
 import { robotCorners, itemPoses } from './collision.js';
 import { completionAtTime } from './simulate.js';
 import { BALLS, viewFootprint } from './camera.js';
+import { drawSimScene } from './simrender.js';
+import { teamSim } from './teamsim.js';
 
 export const PATH_COLORS = ['#facc15', '#22d3ee', '#a3e635', '#f472b6', '#c084fc', '#fb923c', '#34d399', '#f87171'];
 const ALLIANCE = { blue: '#3b82f6', red: '#ef4444' };
@@ -598,6 +600,46 @@ function drawDraft(ctx, view, draft, frame) {
   ctx.restore();
 }
 
+const SIM_HELPERS = { drawRobot, drawLabel, handle, headingKnob, drawKnob, poly, ALLIANCE };
+
+const AUTOROUTE = '#a78bfa';
+
+/** the team's autoRoute() from where the robot is to the target, with what it steers around */
+function drawAutoRouteStep(ctx, view, step, selected, handles, pathPolys, labels) {
+  const pts = step.points.map((p) => view.toScreen(p));
+  pathPolys.push({ stepId: step.id, pts });
+  if (selected) drawTeamObstacles(ctx, view);
+  ctx.save();
+  ctx.strokeStyle = step.status === 'none' ? '#ef4444' : AUTOROUTE;
+  ctx.lineWidth = selected ? 3 : 2.25;
+  if (step.status !== 'ok') ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  pts.forEach((s, i) => (i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y)));
+  ctx.stroke();
+  ctx.restore();
+  const t = view.toScreen(step.target);
+  handle(ctx, t, 'circle', step.status === 'none' ? '#ef4444' : AUTOROUTE, selected ? 7 : 5);
+  handles.push({ kind: 'autorouteEnd', stepId: step.id, x: t.x, y: t.y, r: 9 });
+  if (labels || selected) drawLabel(ctx, t, step.status === 'none' ? `${step.raw.name}: no route` : step.raw.name, step.status === 'none' ? '#fca5a5' : '#ddd6fe');
+}
+
+function drawTeamObstacles(ctx, view) {
+  const info = teamSim().info;
+  if (!info?.obstacles) return;
+  ctx.save();
+  for (const box of info.obstacles.collisions) {
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.18)';
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.9)';
+    ctx.lineWidth = 1.5;
+    poly(ctx, view, box.map(([x, y]) => ({ x, y })));
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(248, 113, 113, 0.8)';
+  for (const box of info.obstacles.safe) for (const [x, y] of box) { const s = view.toScreen({ x, y }); ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+
 export function render(ctx, view, store, images, extra = {}) {
   const { state, playback } = store;
   const { settings, ui } = state;
@@ -618,6 +660,13 @@ export function render(ctx, view, store, images, extra = {}) {
   if (!drawn) drawFallbackField(ctx, view);
   if (settings.field.grid) drawGrid(ctx, view);
   drawAxes(ctx, view);
+  if (ui.tab === 'sim') {
+    // the Sim tab shows the team's own code running, not the routine being edited
+    drawSimScene(ctx, view, store, handles, SIM_HELPERS);
+    drawDraft(ctx, view, extra.draft, d.resolved.frame);
+    ctx.restore();
+    return { handles, pathPolys };
+  }
   drawZones(ctx, view, d.resolved.zones, ui, handles);
   drawPoints(ctx, view, d.resolved.points, ui.view.labels);
   if (ui.view.park || ui.selectedStepId === '__park') drawPark(ctx, view, d.sim.park, ui.selectedStepId === '__park', settings, handles, pathPolys, ui.view.labels);
@@ -637,6 +686,9 @@ export function render(ctx, view, store, images, extra = {}) {
   // unselected first so the selected path sits on top
   for (const step of d.resolved.steps) {
     if (step.type === 'path' && step.id !== ui.selectedStepId) drawPathStep(ctx, view, step, colors[step.id], false, settings, handles, pathPolys, ui.view.labels);
+  }
+  for (const step of d.resolved.steps) {
+    if (step.type === 'autoroute') drawAutoRouteStep(ctx, view, step, step.id === ui.selectedStepId, handles, pathPolys, ui.view.labels);
   }
   const selStep = d.resolved.steps.find((s) => s.id === ui.selectedStepId);
   if (selStep?.type === 'path') drawPathStep(ctx, view, selStep, colors[selStep.id], true, settings, handles, pathPolys, ui.view.labels);

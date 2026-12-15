@@ -271,7 +271,7 @@ export function simulate(resolved, settings) {
   let t = 0;
   for (const step of resolved.steps) {
     let r;
-    if (step.type === 'path') r = pathItem(step, pose, t, settings);
+    if (step.type === 'path' || step.type === 'autoroute') r = pathItem(step, pose, t, settings);
     else if (step.type === 'turn') r = turnItem(step, pose, t, settings);
     else if (step.type === 'action') r = actionItem(step, pose, t);
     else if (step.type === 'vision') r = visionItem(step, pose, t, settings);

@@ -391,8 +391,34 @@ function genVision(step, ctx, state) {
   state.cur = { var: null, runtime: true, x: 0, y: 0, h: 0 };
 }
 
+function genAutoRoute(step, ctx, state) {
+  const code = ctx.settings.code;
+  const name = step.name || 'autoRoute';
+  const target = ctx.name(`${name} target`, 'routeTarget');
+  addPose(state, target, poseOf(ctx, step.end?.x ?? 72, step.end?.y ?? 72, 0));
+  const speed = step.maxSpeed === null || step.maxSpeed === undefined || step.maxSpeed === '' ? null : ctx.jv(step.maxSpeed);
+  const hasTimeout = !(step.timeout === null || step.timeout === undefined || step.timeout === '');
+  const during = (step.during || []).map((r) => commandExpr(r, ctx));
+  const route = `() -> ${code.drive}.autoRoute(${code.drive}.getPose(), ${target})`;
+  let expr;
+  if (ctx.plain) {
+    state.builder.push(`// TODO ${name}: autoRoute lives in the team's DriveSubsystem; the plain AutoDsl export has no drive subsystem`);
+    ctx.warnings.push(`"${name}" is an auto route, which needs the team's DriveSubsystem.autoRoute(). The plain AutoDsl export leaves it as a TODO.`);
+    state.cur = { var: null, runtime: true, x: 0, y: 0, h: 0 };
+    return;
+  }
+  useImport(ctx, code.goToImport);
+  expr = `new GoToCmd(${code.drive}, ${route}${speed ? `, ${speed}` : ''})`;
+  if (hasTimeout) expr += `\n        .withTimeout(${ctx.jv(step.timeout)})`;
+  if (during.length) expr += `\n        .deadlineWith(${argList(during, '                ')})`;
+  state.builder.push(`// ${name}: the drive subsystem plans around the hives and flowers when this starts`);
+  state.builder.push(`b.command(${expr});`);
+  state.cur = { var: null, runtime: true, x: 0, y: 0, h: 0 };
+}
+
 function genStep(step, ctx, state) {
   if (step.type === 'path') genPath(step, ctx, state);
+  else if (step.type === 'autoroute') genAutoRoute(step, ctx, state);
   else if (step.type === 'action') genAction(step, ctx, state);
   else if (step.type === 'turn') genTurn(step, ctx, state);
   else if (step.type === 'vision') genVision(step, ctx, state);

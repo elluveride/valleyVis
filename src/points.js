@@ -27,6 +27,11 @@ export function waypointRows(resolved, sim, { controls = false, park = false } =
       step.spots.forEach((sp, i) => rows.push(row(`${name} practice spot ${i + 1} (ball)`, sp.x, sp.y, null)));
       rows.push(row(`${name} (stops here in the preview; on the robot it depends on the ball)`, step.end.x, step.end.y, step.end.h));
     }
+    if (step.type === 'autoroute') {
+      const name = step.raw.name || `auto route ${step.index + 1}`;
+      step.joints.slice(0, -1).forEach((p, i) => rows.push(row(`${name} joint ${i + 1} (autoRoute plans it when the step starts)`, p.x, p.y, null)));
+      rows.push(row(`${name} end`, step.end.x, step.end.y, step.end.h));
+    }
     if (step.type !== 'path' || !step.raw.segments?.length) continue;
     const name = step.raw.name || `path ${step.index + 1}`;
     step.segPts.forEach((pts, i) => {

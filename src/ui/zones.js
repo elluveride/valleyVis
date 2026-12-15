@@ -13,6 +13,7 @@ const TOOLS = [
 
 export function toolHint(tool) {
   if (tool === 'measure') return 'Ruler: drag between two spots to measure. Esc puts it away.';
+  if (tool === 'ball') return 'Click the field to drop a ball. Esc to stop.';
   const t = TOOLS.find((x) => x[0] === tool);
   return tool === 'select' ? '' : t?.[2] || '';
 }

@@ -3,6 +3,8 @@
 import { PATH_COLORS } from '../render.js';
 import { h } from '../util.js';
 import { stepTitle } from './routine.js';
+import { playEnd, simPlayback, stateSpans, FOLLOWER_COLORS, STATE_COLORS } from '../simplay.js';
+import { teamSim } from '../teamsim.js';
 
 function stepColor(step, item, pathIdx) {
   if (step.type === 'path') return PATH_COLORS[pathIdx % PATH_COLORS.length];
@@ -10,6 +12,7 @@ function stepColor(step, item, pathIdx) {
   if (step.type === 'turn') return '#c084fc';
   if (step.type === 'wait') return '#64748b';
   if (step.type === 'vision') return '#22d3ee';
+  if (step.type === 'autoroute') return '#a78bfa';
   return '#94a3b8';
 }
 
@@ -26,7 +29,7 @@ export function createTimeline(container, app) {
   const controls = h('div.pb-controls', {}, [
     h('button', { title: 'Back to start', text: '⏮', onclick: () => app.seek(0) }),
     playBtn,
-    h('button', { title: 'Jump to end', text: '⏭', onclick: () => app.seek(store.derived().sim.end) }),
+    h('button', { title: 'Jump to end', text: '⏭', onclick: () => app.seek(playEnd(store)) }),
     timeEl,
     speedSel,
     h('label.row', {}, [loop, h('span.muted', { text: 'loop' })]),
@@ -56,7 +59,41 @@ export function createTimeline(container, app) {
   strip.addEventListener('pointermove', (e) => { if (scrubbing) app.seek(timeFromEvent(e)); });
   strip.addEventListener('pointerup', () => { scrubbing = false; });
 
+  /** a team-code run: state machine states on top, what happened underneath */
+  function rebuildSim(run) {
+    const end = run.frames[run.frames.length - 1].t;
+    scale = Math.max(end, 1) * 1.03;
+    rowA.replaceChildren();
+    rowB.replaceChildren();
+    const states = teamSim().info?.fsm?.states || [];
+    for (const sp of stateSpans(run)) {
+      const idx = states.indexOf(sp.label);
+      const color = sp.fsm ? STATE_COLORS[(idx >= 0 ? idx : 0) % STATE_COLORS.length] : FOLLOWER_COLORS[sp.follower] || '#64748b';
+      rowA.append(h('div.blk', { title: `${sp.label} · ${sp.t0.toFixed(2)}–${sp.t1.toFixed(2)} s`, style: { left: pct(sp.t0), width: pct(Math.max(0.02, sp.t1 - sp.t0)), background: color } }, sp.t1 - sp.t0 > 0.8 ? sp.label : ''));
+    }
+    const marks = { intake: ['●', '#3b82f6'], shot: ['▲', '#f97316'], outtake: ['◆', '#94a3b8'], canceled: ['✕', '#ef4444'], crash: ['✕', '#ef4444'] };
+    for (const e of run.events) {
+      const m = marks[e.kind];
+      if (!m) continue;
+      rowB.append(h('div.mark', { title: `${e.t.toFixed(2)} s · ${e.text}`, style: { left: pct(e.t), color: m[1] } }, m[0]));
+    }
+    for (let s = 1; s < scale; s += 1) rowA.append(h('div.tick', { style: { left: pct(s), top: '-4px' } }));
+    strip.querySelectorAll('.line').forEach((el) => el.remove());
+    const { settings } = store.state;
+    strip.append(h('div.line.auto', { style: { left: pct(settings.match.autoLength) }, title: 'End of autonomous' }, [h('span.lbl', { text: `${settings.match.autoLength}s` })]));
+    strip.append(playhead);
+    const picked = run.events.filter((e) => e.kind === 'intake').length;
+    const shot = run.events.filter((e) => e.kind === 'shot').length;
+    budget.replaceChildren('team code · ', h('b', { text: `${picked} picked up` }), ' · ', h('b', { text: `${shot} shot` }), run.crash ? h('b.over', { text: ' · crashed' }) : '');
+    tick();
+  }
+
   function rebuild() {
+    const run = simPlayback(store);
+    if (run) {
+      rebuildSim(run);
+      return;
+    }
     const d = store.derived();
     const { settings, project, ui } = store.state;
     const { sim } = d;
@@ -117,7 +154,7 @@ export function createTimeline(container, app) {
 
   function tick() {
     const { playback } = store;
-    const end = store.derived().sim.end;
+    const end = playEnd(store);
     playhead.style.left = pct(playback.time);
     timeEl.textContent = `${playback.time.toFixed(2)} / ${end.toFixed(2)} s`;
     playBtn.textContent = playback.playing ? '⏸' : '▶';

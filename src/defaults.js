@@ -262,6 +262,7 @@ export function emptyProject() {
     start: { name: 'start', x: '72+L/2', y: '144-W/2', h: -90 },
     steps: [],
     zones: defaultZones(),
+    sim: { balls: [], run: { what: 'fsm', side: 'back', start: null, seconds: 30, preload: 0, noisePx: 0.7, latency: 0.08, flywheelLag: 0.6, capacity: 3 } },
   };
 }
 

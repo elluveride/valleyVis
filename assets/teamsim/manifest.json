@@ -1,0 +1,79 @@
+{
+  "team": {
+    "repo": "ValleyX/FtcRobotController",
+    "module": "Team2844_Season2026",
+    "commit": "3fafb63",
+    "date": "2026-12-12T14:03:14-07:00",
+    "message": "comp commit",
+    "uncommitted": false
+  },
+  "libraries": {
+    "pedroCore": "3.0.2",
+    "pedroRevhub": "3.0.1",
+    "valleyLib": "2.0.0"
+  },
+  "builtAt": "2026-12-15T04:25:13.802Z",
+  "opModes": [
+    {
+      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueDown",
+      "name": "Simple Blue Down",
+      "group": "Blue"
+    },
+    {
+      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueSolo",
+      "name": "Simple Blue Solo",
+      "group": "Blue"
+    },
+    {
+      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueTestSolo",
+      "name": "Simple Blue Solo Test",
+      "group": "Blue"
+    },
+    {
+      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueUp",
+      "name": "Simple Blue Up",
+      "group": "Blue"
+    },
+    {
+      "fqcn": "org.firstinspires.ftc.team2844simple.autos.red.RedDown",
+      "name": "Simple Red Down",
+      "group": "Red"
+    },
+    {
+      "fqcn": "org.firstinspires.ftc.team2844simple.autos.red.RedSolo",
+      "name": "Simple Red Solo",
+      "group": "Red"
+    },
+    {
+      "fqcn": "org.firstinspires.ftc.team2844simple.autos.red.RedUp",
+      "name": "Simple Red Up",
+      "group": "Red"
+    }
+  ],
+  "fsm": {
+    "fqcn": "org.firstinspires.ftc.team2844simple.autos.routines.DetectionFactory",
+    "simple": "DetectionFactory",
+    "states": [
+      "SEARCH",
+      "INTAKE",
+      "FULL"
+    ],
+    "runnable": true
+  },
+  "autoRoute": true,
+  "detection": true,
+  "camera": {
+    "width": 640,
+    "height": 360,
+    "tilt": 15,
+    "heightOnRobot": 9.5,
+    "direction": 0,
+    "vFov": 42.4,
+    "hFov": 69.2,
+    "forward": 8.5,
+    "right": -0.25,
+    "name": "frontCamera",
+    "minArea": 700
+  },
+  "warnings": []
+}

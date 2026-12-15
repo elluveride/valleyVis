@@ -56,7 +56,8 @@ export function createStore() {
     settings: normalizeSettings(storage.get(SETTINGS_KEY)),
     ui: {
       alliance: savedUi.alliance === 'red' ? 'red' : 'blue',
-      tab: ['routine', 'zones', 'problems'].includes(savedUi.tab) ? savedUi.tab : 'routine',
+      tab: ['routine', 'zones', 'sim', 'problems'].includes(savedUi.tab) ? savedUi.tab : 'routine',
+      ballType: 'pollen',
       view: {
         footprints: savedUi.view?.footprints === true,
         park: savedUi.view?.park !== false,
@@ -164,6 +165,7 @@ export function createStore() {
     state.ui.tool = 'select';
     playback.time = 0;
     playback.playing = false;
+    if (typeof store !== 'undefined') store.simResult = null;
   }
 
   function emit(kind, opts = {}) {
@@ -185,6 +187,19 @@ export function createStore() {
   const store = {
     state,
     playback,
+    /** the last team-code simulation (Sim tab); not saved */
+    simResult: null,
+    /** something outside the routine changed what it resolves to (the team code finished loading) */
+    refresh() {
+      rev += 1;
+      emit('project', { source: 'refresh' });
+    },
+    setSimResult(result) {
+      store.simResult = result;
+      playback.time = 0;
+      playback.playing = false;
+      emit('ui', { patch: { simResult: true } });
+    },
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
