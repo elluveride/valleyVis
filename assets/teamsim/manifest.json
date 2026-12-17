@@ -2,9 +2,9 @@
   "team": {
     "repo": "ValleyX/FtcRobotController",
     "module": "Team2844_Season2026",
-    "commit": "65acde7",
-    "date": "2026-12-16T11:53:51-07:00",
-    "message": "Changed threshold values for previous fix. Fixed TrackCmd from null error and not following path, it now also checks if the path is basically the same as it was.",
+    "commit": "4864941",
+    "date": "2026-12-16T13:41:47-07:00",
+    "message": "Added Beam Breaks",
     "uncommitted": false
   },
   "libraries": {
@@ -12,7 +12,7 @@
     "pedroRevhub": "3.0.1",
     "valleyLib": "2.0.0"
   },
-  "builtAt": "2026-12-16T19:30:51.468Z",
+  "builtAt": "2026-12-17T15:53:30.176Z",
   "opModes": [
     {
       "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueDown",
