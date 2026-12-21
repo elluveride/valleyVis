@@ -872,7 +872,7 @@ tests.parkEditing = async (browser, url) => {
   const t = helpers(page);
   check('park: the old park route is off by default', (await t.settings()).match.showPark === false);
   // the old park route is checked against the plain box here: with the CAD bar out it grazes the hive leg
-  await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.match.showPark = true; st.robot.shape = 'box'; }));
+  await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.match.showPark = true; st.robot.shape = 'box'; st.match.parkTimeout = 9.75; })); // the old route's own budget
   await t.settle();
   const park = () => t.ev(() => JSON.parse(JSON.stringify(window.valleyVis.store.state.settings.park)));
   check('park: starts as the team code', (await park()).edited === false && /team code/.test(await page.locator('[data-step="__park"] .hd').innerText()));

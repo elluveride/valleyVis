@@ -1,7 +1,7 @@
 // Defaults seeded from Team2844_Season2026/team2844 (Constants.java, PedroConstants.java,
 // commands/, AutoBase.java, the Up/Down/Solo routines). Everything here is editable on the Settings page.
 
-export const SETTINGS_VERSION = 6; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off; 5: CAD outline; 6: team2844 export, front bar starts in
+export const SETTINGS_VERSION = 7; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off; 5: CAD outline; 6: team2844 export, front bar starts in; 7: routine timeout 25 s and park 4.75 s like AutoBase
 
 export const TEAM = 'org.firstinspires.ftc.team2844';
 export const OLD_TEAM = 'org.firstinspires.ftc.team2844simple';
@@ -131,8 +131,8 @@ export const DEFAULT_SETTINGS = {
     settle: 0.25, // s spent settling at the end of a follow / turn
   },
   match: {
-    routineTimeout: 20, // AutoBase: routine().withTimeout(20.0)
-    parkTimeout: 9.75, // AutoBase: GoToCmd(routeToPark).withTimeout(9.75)
+    routineTimeout: 25, // AutoBase: routine().withTimeout(25.0)
+    parkTimeout: 4.75, // AutoBase: GoToCmd(autoRoute(park)).andThen(TurnToCmd).withTimeout(4.75)
     autoLength: 30,
     enforceTimeout: true, // cut the routine at routineTimeout during playback, like AutoBase
     showPark: false, // the old routeToPark preview; team2844's AutoBase now parks with autoRoute()

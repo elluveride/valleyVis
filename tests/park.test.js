@@ -118,7 +118,9 @@ test('older saved settings: an unedited park becomes the new team code, an edite
 test('simulation reports an edited park, and a park that cannot finish in time', () => {
   const up = PRESETS.find((x) => x.id === 'up').make();
   const run = (s) => simulate(resolveProject(up, s, 'blue'), s);
-  assert.ok(!run(parkOn()).issues.some((i) => i.stepId === '__park'));
+  const oldBudget = parkOn(); oldBudget.match.parkTimeout = 9.75; // the old routeToPark budget; with 4.75 s it cannot finish
+  assert.ok(!run(oldBudget).issues.some((i) => i.stepId === '__park'));
+  assert.ok(run(parkOn()).issues.some((i) => /more than AutoBase/.test(i.msg)));
   assert.ok(run(edited()).issues.some((i) => i.stepId === '__park' && i.level === 'info'));
   const slow = edited();
   slow.match.parkTimeout = 1;

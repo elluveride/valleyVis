@@ -2,9 +2,9 @@
   "team": {
     "repo": "ValleyX/FtcRobotController",
     "module": "Team2844_Season2026",
-    "commit": "37aee6c",
-    "date": "2026-12-18T08:15:37-07:00",
-    "message": "Added tip tracking with the limelight and got rid of tx in turret subsystem. All LL values are now in telemetry. MatchInfo.stationary now always tells you if the hive is currently tipping or stationary. No directions yet. fixes #57",
+    "commit": "5420a85",
+    "date": "2026-12-21T18:47:10+00:00",
+    "message": "Set C920 and Limelight mount numbers from the robot CAD",
     "uncommitted": false
   },
   "libraries": {
@@ -12,7 +12,7 @@
     "pedroRevhub": "3.0.1",
     "valleyLib": "2.0.0"
   },
-  "builtAt": "2026-12-21T17:13:56.124Z",
+  "builtAt": "2026-12-21T18:51:08.437Z",
   "opModes": [
     {
       "fqcn": "org.firstinspires.ftc.team2844.autos.blue.BlueDown",
@@ -60,12 +60,12 @@
   "camera": {
     "width": 640,
     "height": 360,
-    "tilt": 30,
-    "heightOnRobot": 6,
+    "tilt": 15,
+    "heightOnRobot": 7.61,
     "direction": 0,
     "vFov": 42.4,
     "hFov": 69.2,
-    "forward": 6,
+    "forward": 6.47,
     "right": 0,
     "name": "frontCamera",
     "minArea": 700
@@ -74,12 +74,12 @@
     {
       "width": 640,
       "height": 360,
-      "tilt": 30,
-      "heightOnRobot": 6,
+      "tilt": 15,
+      "heightOnRobot": 7.61,
       "direction": 0,
       "vFov": 42.4,
       "hFov": 69.2,
-      "forward": 6,
+      "forward": 6.47,
       "right": 0,
       "name": "frontCamera",
       "minArea": 700
@@ -87,26 +87,26 @@
     {
       "width": 640,
       "height": 360,
-      "tilt": 30,
-      "heightOnRobot": 8,
+      "tilt": 18.9,
+      "heightOnRobot": 9.45,
       "direction": -90,
       "vFov": 42.4,
       "hFov": 69.2,
-      "forward": 0,
-      "right": 7,
+      "forward": 5.23,
+      "right": 5.6,
       "name": "rightCamera",
       "minArea": 700
     },
     {
       "width": 640,
       "height": 360,
-      "tilt": 30,
-      "heightOnRobot": 8,
+      "tilt": 18.9,
+      "heightOnRobot": 9.46,
       "direction": 90,
       "vFov": 42.4,
       "hFov": 69.2,
-      "forward": 0,
-      "right": -7,
+      "forward": 5.29,
+      "right": -5.59,
       "name": "leftCamera",
       "minArea": 700
     }

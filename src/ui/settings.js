@@ -70,7 +70,7 @@ export function createSettingsPage(overlay, app) {
 
   function match(s) {
     return [
-      h('p.hint', { text: 'AutoBase runs routine().withTimeout(20.0), then GoToCmd(routeToPark).withTimeout(9.75).' }),
+      h('p.hint', { text: 'AutoBase runs routine().withTimeout(25.0), then parks with autoRoute() and a turn, together capped at withTimeout(4.75).' }),
       h('div.form-grid', {}, [
         num('rt', 'Routine timeout (s)', s.match.routineTimeout, (st, v) => { st.match.routineTimeout = v; }, { min: 0 }),
         num('pt', 'Park timeout (s)', s.match.parkTimeout, (st, v) => { st.match.parkTimeout = v; }, { min: 0 }),
