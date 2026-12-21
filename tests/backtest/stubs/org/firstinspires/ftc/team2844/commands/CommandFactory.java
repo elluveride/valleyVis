@@ -1,5 +1,5 @@
-package org.firstinspires.ftc.team2844simple.commands;
+package org.firstinspires.ftc.team2844.commands;
 import com.vcs.valleylib.core.command.Command;
 import com.vcs.valleylib.core.command.Commands;
-import org.firstinspires.ftc.team2844simple.subsystems.*;
+import org.firstinspires.ftc.team2844.subsystems.*;
 public class CommandFactory { public static Command intakeAndTransfer(IntakeSubsystem i, TransferSubsystem t) { return Commands.none(); } }

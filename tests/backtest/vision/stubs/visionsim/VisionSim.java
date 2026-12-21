@@ -8,11 +8,11 @@ import com.qualcomm.hardware.dfrobot.HuskyLens;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.vcs.valleylib.ftc.pedro.PedroSubsystem;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.team2844simple.helpers.Constants;
-import org.firstinspires.ftc.team2844simple.vision.HuskyCamera;
-import org.firstinspires.ftc.team2844simple.vision.HuskyLensCheck;
-import org.firstinspires.ftc.team2844simple.vision.HuskyLensSubsystem;
-import org.firstinspires.ftc.team2844simple.vision.VisionPickupCmd;
+import org.firstinspires.ftc.team2844.helpers.Constants;
+import org.firstinspires.ftc.team2844.vision.HuskyCamera;
+import org.firstinspires.ftc.team2844.vision.HuskyLensCheck;
+import org.firstinspires.ftc.team2844.vision.HuskyLensSubsystem;
+import org.firstinspires.ftc.team2844.vision.VisionPickupCmd;
 
 import java.io.BufferedReader;
 import java.io.FileReader;

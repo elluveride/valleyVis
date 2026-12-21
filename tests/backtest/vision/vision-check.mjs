@@ -21,7 +21,7 @@ const between = (a, b) => a + rnd() * (b - a);
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const r2 = (v) => Math.round(v * 100) / 100;
 
-const TEAM = 'org/firstinspires/ftc/team2844simple';
+const TEAM = 'org/firstinspires/ftc/team2844';
 
 /** Settings whose timing model matches the simulated robot in VisionSim (40 in/s, 90°/s, no ramps). */
 function simSettings(cam) {
@@ -123,7 +123,7 @@ if (mode === 'gen') {
   const baseConstants = fs.readFileSync(path.join(HERE, '..', 'stubs', TEAM, 'helpers', 'Constants.java'), 'utf8');
   write(path.join(gen, TEAM, 'helpers', 'Constants.java'), baseConstants.replace(/}\s*$/, `${files.constants}}\n`));
   const baseSubs = fs.readFileSync(path.join(HERE, '..', 'stubs', TEAM, 'helpers', 'Subsystems.java'), 'utf8');
-  write(path.join(gen, TEAM, 'helpers', 'Subsystems.java'), baseSubs.replace('import org.firstinspires.ftc.team2844simple.subsystems.*;', 'import org.firstinspires.ftc.team2844simple.subsystems.*;\nimport org.firstinspires.ftc.team2844simple.vision.HuskyLensSubsystem;').replace(/}\s*$/, ' public HuskyLensSubsystem husky; }\n'));
+  write(path.join(gen, TEAM, 'helpers', 'Subsystems.java'), baseSubs.replace('import org.firstinspires.ftc.team2844.subsystems.*;', 'import org.firstinspires.ftc.team2844.subsystems.*;\nimport org.firstinspires.ftc.team2844.vision.HuskyLensSubsystem;').replace(/}\s*$/, ' public HuskyLensSubsystem husky; }\n'));
 
   const geometries = [];
   for (let i = 0; i < nRout; i++) {
@@ -138,12 +138,12 @@ if (mode === 'gen') {
     }
     // the team layout, in its own package so the class names do not clash; with a ball-in check
     const teamSettings = cloneDeep(settings);
-    teamSettings.code.routinePackage = 'org.firstinspires.ftc.team2844simple.autos.teamroutines';
+    teamSettings.code.routinePackage = 'org.firstinspires.ftc.team2844.autos.teamroutines';
     teamSettings.camera.ballInJava = i % 2 ? 'subsystems.intake != null' : '';
     const team = generateJava(project, teamSettings, blue);
     write(path.join(gen, TEAM, 'autos', 'teamroutines', `${team.className}.java`), team.teamRoutineClass);
     write(path.join(gen, TEAM, 'autos', 'geometries', `${team.geometryName}.java`), team.geometryClass);
-    geometries.push(`org.firstinspires.ftc.team2844simple.autos.geometries.${team.geometryName}`);
+    geometries.push(`org.firstinspires.ftc.team2844.autos.geometries.${team.geometryName}`);
   }
   write(path.join(work, 'geometries.txt'), `${geometries.join('\n')}\n`);
 

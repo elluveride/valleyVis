@@ -40,7 +40,7 @@ find "$HERE/stubs" "$WORK/gen" "$WORK/pedro/com" \
   "$WORK/valleyLib/valleyLib-ftc/src/main/java/com/vcs/valleylib/ftc/hardware/FtcSubsystem.java" \
   -name '*.java' >> "$WORK/files.txt"
 javac -nowarn -d "$WORK/out" @"$WORK/files.txt"
-echo "compiled the Vision setup files and $(find "$WORK/gen/org/firstinspires/ftc/team2844simple/autos" -name '*.java' | wc -l) routine files against Pedro 3.0.1 + ValleyLib 2.0.0"
+echo "compiled the Vision setup files and $(find "$WORK/gen/org/firstinspires/ftc/team2844/autos" -name '*.java' | wc -l) routine files against Pedro 3.0.1 + ValleyLib 2.0.0"
 
 java -cp "$WORK/out" visionsim.VisionSim "$WORK/scenarios.txt" $(cat "$WORK/geometries.txt") > "$WORK/java.txt"
 node "$HERE/vision-check.mjs" compare "$WORK"

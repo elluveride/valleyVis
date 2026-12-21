@@ -1,7 +1,7 @@
-package org.firstinspires.ftc.team2844simple.autos;
+package org.firstinspires.ftc.team2844.autos;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
-import org.firstinspires.ftc.team2844simple.helpers.Constants;
+import org.firstinspires.ftc.team2844.helpers.Constants;
 /** The shared poses from the team's AutoPaths (same numbers as the real file). */
 public final class AutoPaths {
   private AutoPaths() {}

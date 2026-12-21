@@ -53,8 +53,8 @@ import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import java.util.function.Supplier;
-import org.firstinspires.ftc.team2844simple.helpers.Constants;
-import org.firstinspires.ftc.team2844simple.pedro.PedroConstants;
+import org.firstinspires.ftc.team2844.helpers.Constants;
+import org.firstinspires.ftc.team2844.pedro.PedroConstants;
 public final class TeamPark {
     public static Pose park(PoseFactory f){return f.of( 144 - (Constants.ROBOT_LENGTH/2.0), 24.0, 180.0);}
     public static Path lineLinearHeading(Pose start, Pose end){
@@ -83,7 +83,7 @@ public final class TeamPark {
     }
 }
 `;
-const PEDRO_CONSTANTS = `package org.firstinspires.ftc.team2844simple.pedro;
+const PEDRO_CONSTANTS = `package org.firstinspires.ftc.team2844.pedro;
 import com.pedropathing.algorithm.ForesightConfig;
 /** stand-in for the team's PedroConstants: only foresightConfig, with Pedro's stock values */
 public class PedroConstants {
@@ -103,8 +103,8 @@ import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import java.util.function.Supplier;
-import org.firstinspires.ftc.team2844simple.helpers.Constants;
-import org.firstinspires.ftc.team2844simple.pedro.PedroConstants;
+import org.firstinspires.ftc.team2844.helpers.Constants;
+import org.firstinspires.ftc.team2844.pedro.PedroConstants;
 /** park code exactly as exported, inside the AutoPaths helpers it relies on */
 public final class Park${k} {
     public static final PoseFactory RED = PoseFactory.degrees().mirrorX(72.0).mirrorY(72.0);

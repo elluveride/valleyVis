@@ -1,5 +1,5 @@
 package runner;
-import org.firstinspires.ftc.team2844simple.autos.AutoBase;
+import org.firstinspires.ftc.team2844.autos.AutoBase;
 /** Builds every generated routine (both alliances) against the real Pedro + ValleyLib classes. */
 public class RunAll {
   public static void main(String[] a) throws Exception {
@@ -7,7 +7,7 @@ public class RunAll {
     for (int c = 0; c < n; c++) {
       for (String layout : new String[]{"", "T"}) // "" = everything in the routine class, "T" = team layout with a Geometry class
       for (String al : new String[]{"Blue", "Red"}) {
-        String cls = "org.firstinspires.ftc.team2844simple.autos." + al.toLowerCase() + "." + al + "Fuzz" + c + layout;
+        String cls = "org.firstinspires.ftc.team2844.autos." + al.toLowerCase() + "." + al + "Fuzz" + c + layout;
         String result;
         try {
           AutoBase auto = (AutoBase) Class.forName(cls).getDeclaredConstructor().newInstance();
