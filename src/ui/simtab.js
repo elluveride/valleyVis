@@ -74,11 +74,11 @@ export function simConfig(app) {
     alliance,
     side: run.side === 'audience' ? 0 : 1,
     seconds: run.seconds,
-    preload: run.preload,
+    ...(run.preload === null ? {} : { preload: run.preload }),
     noisePx: run.noisePx,
     latency: run.latency,
     flywheelLag: run.flywheelLag,
-    capacity: run.capacity,
+    ...(run.capacity === null ? {} : { capacity: run.capacity }),
     balls: project.sim.balls.map((b) => { const p = frame.point(b.x, b.y); return { x: p.x, y: p.y, type: ballField(b.type, ui.alliance).id }; }),
   };
   if (run.what === 'fsm') {
@@ -117,7 +117,7 @@ function runCard(app) {
   }
   body.push(h('div.grid2', {}, [
     fld('Seconds', numInput(app, 'sim.seconds', run.seconds, set((r, v) => { r.seconds = v; }), { step: 1, min: 1, max: 60 })),
-    fld('Preloaded pollen', numInput(app, 'sim.preload', run.preload, set((r, v) => { r.preload = Math.round(v); }), { step: 1, min: 0, max: 3 })),
+    fld(`Preloaded pollen${run.preload === null && info ? ` (team code: ${info.preload ?? 0})` : ''}`, numInput(app, 'sim.preload', run.preload ?? info?.preload ?? 0, set((r, v) => { r.preload = Math.round(v); }), { step: 1, min: 0, max: 6 })),
   ]));
   body.push(h('details', {}, [
     h('summary', { text: 'Simulated robot' }),
@@ -125,7 +125,7 @@ function runCard(app) {
       fld('Camera pixel noise (px)', numInput(app, 'sim.noise', run.noisePx, set((r, v) => { r.noisePx = v; }), { step: 0.1, min: 0 })),
       fld('Camera delay (s)', numInput(app, 'sim.latency', run.latency, set((r, v) => { r.latency = v; }), { step: 0.01, min: 0 })),
       fld('Flywheel lag (s)', numInput(app, 'sim.flywheel', run.flywheelLag, set((r, v) => { r.flywheelLag = v; }), { step: 0.05, min: 0.05 }), 'How long the shooter takes to get most of the way to a new speed. The team\'s PIDF runs against this.'),
-      fld('Balls the robot holds', numInput(app, 'sim.capacity', run.capacity, set((r, v) => { r.capacity = Math.round(v); }), { step: 1, min: 1, max: 6 })),
+      fld('Balls the robot holds', numInput(app, 'sim.capacity', run.capacity ?? Math.max(3, info?.preload ?? 0), set((r, v) => { r.capacity = Math.round(v); }), { step: 1, min: 1, max: 8 })),
     ]),
     h('div.hint', { text: 'Odometry is perfect, the webcam sees every ball in view whose colour is inside the team\'s ColorRange and whose blob passes the area filter, the intake grabs a ball touching the front bumper, and a ball leaves the shooter every 0.35 s while the transfer runs with the gates open.' }),
   ]));

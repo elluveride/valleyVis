@@ -25,7 +25,7 @@ public final class SimHardware {
 
     private SimHardware() {}
 
-    public static void reset() { motors.clear(); servos.clear(); other.clear(); missing.clear(); }
+    public static void reset() { motors.clear(); servos.clear(); other.clear(); missing.clear(); digitals.clear(); }
 
     public static SimMotor motor(String name) {
         SimMotor m = motors.get(name);
@@ -45,7 +45,8 @@ public final class SimHardware {
         if (type == Servo.class) return (T) servo(name);
         if (type == CRServo.class) return (T) new SimCRServo(motor(name));
         if (type == VoltageSensor.class) return (T) (VoltageSensor) () -> 12.8;
-        if (type == DigitalChannel.class) return (T) new SimDigital();
+        if (type == DigitalChannel.class) { Object d = other.get("digital:" + name); if (d == null) { d = new SimDigital(name); other.put("digital:" + name, d); } return (T) d; }
+        if (type == com.qualcomm.robotcore.hardware.AnalogInput.class) return (T) new com.qualcomm.robotcore.hardware.AnalogInput();
         if (type == GoBildaPinpointDriver.class) return (T) once("pinpoint:" + name, new GoBildaPinpointDriver());
         if (type == WebcamName.class) return (T) once("webcam:" + name, new WebcamName(name));
         if (type == Limelight3A.class) return (T) once("limelight:" + name, new Limelight3A());
@@ -69,8 +70,30 @@ public final class SimHardware {
         public double getPower() { return m.getPower(); }
     }
 
+    static final java.util.List<SimDigital> digitals = new java.util.ArrayList<>();
+
+    /**
+     * A beam break sees a ball go past: reads true for 0.06 s. "in" is the intake's sensor (a name
+     * with "in"), "pollen" / "nectar" / "out" a shooter's.
+     */
+    static void pulse(String which) {
+        for (SimDigital d : digitals) {
+            String n = d.name.toLowerCase();
+            boolean beam = n.contains("break") || n.contains("bb") || n.contains("beam");
+            if (!beam) continue;
+            boolean match = which.equals("in") ? n.startsWith("in") || n.contains("intake")
+                    : which.equals("out") ? n.contains("out") || n.contains("shoot") : n.contains(which);
+            if (match) d.until = SimClock.t() + 0.06;
+        }
+    }
+
+    static void stepDigital() { for (SimDigital d : digitals) d.state = SimClock.t() < d.until; }
+
     static final class SimDigital implements DigitalChannel {
-        Mode mode = Mode.INPUT; boolean state = true;
+        final String name;
+        double until = -1;
+        SimDigital(String name) { this.name = name; digitals.add(this); }
+        Mode mode = Mode.INPUT; boolean state = false;
         public Mode getMode() { return mode; }
         public void setMode(Mode m) { mode = m; }
         public boolean getState() { return state; }

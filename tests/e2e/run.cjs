@@ -863,6 +863,9 @@ tests.ruler = async (browser, url) => {
 tests.parkEditing = async (browser, url) => {
   const page = await newPage(browser, url);
   const t = helpers(page);
+  check('park: the old park route is off by default', (await t.settings()).match.showPark === false);
+  await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.match.showPark = true; }));
+  await t.settle();
   const park = () => t.ev(() => JSON.parse(JSON.stringify(window.valleyVis.store.state.settings.park)));
   check('park: starts as the team code', (await park()).edited === false && /team code/.test(await page.locator('[data-step="__park"] .hd').innerText()));
   // select it by clicking the park block on the timeline
@@ -1089,7 +1092,7 @@ tests.sim = async (browser, url) => {
     await page.locator(`[data-key="${k}"]`).fill(v);
     await page.locator(`[data-key="${k}"]`).press('Tab');
   }
-  await page.locator('[data-key="sim.seconds"]').fill('10').catch(() => {});
+  await page.locator('[data-key="sim.seconds"]').fill('20').catch(() => {});
   await page.locator('[data-key="sim.seconds"]').press('Tab').catch(() => {});
   await page.click('[data-key="sim.run"]');
   await page.waitForFunction(() => !!window.valleyVis.store.simResult, null, { timeout: 20000 });

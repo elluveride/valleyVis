@@ -11,7 +11,7 @@ import path from 'node:path';
 const [teamRepo, deps, out] = process.argv.slice(2);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const MODULE = process.env.TEAM_MODULE || 'Team2844_Season2026';
-const TEAM_PKG = process.env.TEAM_PKG || 'org/firstinspires/ftc/team2844simple';
+const TEAM_PKG = process.env.TEAM_PKG || 'org/firstinspires/ftc/team2844';
 const GLOBAL_PKG = process.env.GLOBAL_PKG || 'org/firstinspires/ftc/team2844global';
 const JAVA_ROOT = path.join(teamRepo, MODULE, 'src/main/java');
 // TeleOps and the Pedro tuning OpModes are driver/tuner tools; the simulator does not run them
@@ -115,24 +115,36 @@ function cameraParams() {
   const pf = walk(path.join(out, GLOBAL_PKG)).find((x) => x.endsWith('/vision/ProcessorFactory.java'));
   const minArea = pf ? read(pf).match(/MIN_AREA\s*=\s*([\d.]+)/) : null;
   if (minArea) p.minArea = Number(minArea[1]);
-  if (!f) { warnings.push('No DetectionSubsystem.java: the simulated webcam uses the CameraBuilder defaults.'); return p; }
+  if (!f) { warnings.push('No DetectionSubsystem.java: the simulated webcam uses the CameraBuilder defaults.'); return [p]; }
   const src = read(f).replace(/\/\/.*$/gm, '');
-  // every builder call in order: the common builder first, then the front one's overrides
-  for (const m of src.matchAll(/\.(resolution|tilt|fov|heightOnRobot|offset|direction|name)\(([^()]*)\)/g)) {
-    const args = m[2].split(',').map((s) => s.trim());
+  // each builder: `x = new CameraBuilder(..)...;` or `x = other.copy()...;`, then the calls on it
+  const builders = new Map();
+  const apply = (q, call, args) => {
     const n = (i) => Number(args[i]);
-    if (m[1] === 'resolution') { p.width = n(0); p.height = n(1); }
-    else if (m[1] === 'tilt') p.tilt = n(0);
-    else if (m[1] === 'fov') { p.vFov = n(0); p.hFov = n(1); }
-    else if (m[1] === 'heightOnRobot') p.heightOnRobot = n(0);
-    else if (m[1] === 'offset') { p.forward = n(0); p.right = n(1); }
-    else if (m[1] === 'direction') p.direction = n(0);
-    else if (m[1] === 'name') p.name = args[0].replace(/"/g, '');
+    if (call === 'resolution') { q.width = n(0); q.height = n(1); }
+    else if (call === 'tilt') q.tilt = n(0);
+    else if (call === 'fov') { q.vFov = n(0); q.hFov = n(1); }
+    else if (call === 'heightOnRobot') q.heightOnRobot = n(0);
+    else if (call === 'offset') { q.forward = n(0); q.right = n(1); }
+    else if (call === 'direction') q.direction = n(0);
+    else if (call === 'name') q.name = args[0].replace(/"/g, '');
+  };
+  for (const stmt of src.split(';')) {
+    const m = stmt.match(/(\w+)\s*=\s*(?:new\s+CameraBuilder\s*\(([^)]*)\)|(\w+)\s*\.\s*copy\s*\(\s*\))([\s\S]*)$/);
+    if (!m) continue;
+    const q = m[3] && builders.has(m[3]) ? { ...builders.get(m[3]) } : { ...p };
+    if (m[2] !== undefined && /"[^"]+"/.test(m[2])) q.name = m[2].match(/"([^"]*)"/)[1];
+    for (const c of m[4].matchAll(/\.(resolution|tilt|fov|heightOnRobot|offset|direction|name)\(([^()]*)\)/g)) apply(q, c[1], c[2].split(',').map((x) => x.trim()));
+    builders.set(m[1], q);
   }
-  for (const [k, v] of Object.entries(p)) if (k !== 'name' && !Number.isFinite(v)) { warnings.push(`Could not read the webcam's ${k} from DetectionSubsystem.java (it is not a plain number); using the default.`); p[k] = 0; }
-  return p;
+  // the cameras are the builders that get built
+  const built = [...src.matchAll(/(\w+)\s*\.\s*build\s*\(/g)].map((m) => builders.get(m[1])).filter(Boolean);
+  const cams = built.length ? built : builders.size ? [[...builders.values()].pop()] : [p];
+  for (const q of cams) for (const [k, v] of Object.entries(q)) if (k !== 'name' && !Number.isFinite(v)) { warnings.push(`Could not read webcam ${q.name || ''}'s ${k} from DetectionSubsystem.java (it is not a plain number); using 0.`); q[k] = 0; }
+  return cams;
 }
-const camera = cameraParams();
+const cameras = cameraParams();
+const camera = cameras[0];
 
 // named poses: public static Pose x(PoseFactory f) in AutoPaths
 const autoPathsFile = teamFiles.find((x) => x.endsWith('/autos/AutoPaths.java'));
@@ -161,6 +173,9 @@ if (autoBaseSrc && !autoBaseOk) warnings.push(`AutoBase has members the simulato
 const fsmRunnable = !!(fsm && autoBaseOk);
 const hasDetection = has(`${TEAM_PKG}/subsystems/DetectionSubsystem.java`, /getFilteredBalls\s*\(/) && has(`${TEAM_PKG}/helpers/Subsystems.java`, /DetectionSubsystem\s+detection\s*;/);
 const hasPedroConstants = has(`${TEAM_PKG}/pedro/PedroConstants.java`, /drivetrainConfig\s*\(\s*\)/) && has(`${TEAM_PKG}/pedro/PedroConstants.java`, /foresightConfig\s*=/);
+const matchInfoSrc = (() => { try { return fs.readFileSync(path.join(JAVA_ROOT, GLOBAL_PKG, 'MatchInfo.java'), 'utf8'); } catch { return ''; } })();
+const matchInfoBallCount = /static\s+int\s+ballCount\s*=\s*(\d+)\s*;/.exec(matchInfoSrc)?.[1] ?? '0';
+const hasMatchReset = /public\s+static\s+void\s+reset\s*\(\s*\)/.test(matchInfoSrc);
 const hasAutoRoute = has(`${TEAM_PKG}/subsystems/DriveSubsystem.java`, /public\s+Path\s+autoRoute\s*\(\s*Pose\s+\w+\s*,\s*Pose\s+\w+\s*\)/);
 const hasGates = has(constantsRel, /OPEN_GATE\s*=/) && has(constantsRel, /CLOSED_GATE\s*=/);
 if (!hasAutoRoute) warnings.push('DriveSubsystem has no autoRoute(Pose, Pose): auto routing is off.');
@@ -219,6 +234,7 @@ public final class Generated {
     private Generated() {}
 
     public static final String CAMERA_JSON = ${j(JSON.stringify(camera))};
+    public static final String CAMERAS_JSON = ${j(JSON.stringify(cameras))};
     public static final String OPMODES_JSON = ${j(JSON.stringify(opModes.map(({ fqcn, name, group }) => ({ fqcn, name, group }))))};
     public static final String FSM_NAME = ${j(fsm ? fsm.simple : '')};
     public static final String FSM_STATES_JSON = ${j(JSON.stringify(fsmStates))};
@@ -227,7 +243,13 @@ public final class Generated {
 
     public interface Transition { void on(String from, String to); }
 
+    /** balls the team's code thinks are in the robot when the match starts (MatchInfo.ballCount) */
+    public static int preload() {
+        return ${matchInfoBallCount};
+    }
+
     public static void setup() {
+        ${hasMatchReset ? `${globalPkgDots}.MatchInfo.reset();` : ''}
         ${has(`${GLOBAL_PKG}/collision/CollisionBox.java`, /getCorners\s*\(/) ? `SimReflect.cornersOf = (b) -> ((${globalPkgDots}.collision.CollisionBox) b).getCorners();` : ''}
         ${fsmRunnable ? 'FsmOpMode.machine = null;' : ''}
         watched = false;
@@ -328,7 +350,7 @@ ${namedPoses.map((n, i) => `        sb.append(${j(`${i ? ',' : ''}"${n}":`)}).ap
 fs.mkdirSync(path.join(out, 'com/valleyvis/sim/gen'), { recursive: true });
 fs.writeFileSync(path.join(out, 'com/valleyvis/sim/gen/Generated.java'), gen);
 
-const info = { counts, opModes, camera, namedPoses, fsm, fsmStates, fsmRunnable, hasAutoRoute, hasDetection, warnings };
+const info = { counts, opModes, camera, cameras, namedPoses, fsm, fsmStates, fsmRunnable, hasAutoRoute, hasDetection, warnings };
 fs.writeFileSync(path.join(out, '..', 'generate-info.json'), JSON.stringify(info, null, 2));
 console.log(`assembled ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ')} files; ${opModes.length} OpModes, FSM: ${fsm ? fsm.simple : 'none'}`);
 for (const w of warnings) console.log(`warning: ${w}`);

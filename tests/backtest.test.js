@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { generateJava } from '../src/codegen.js';
-import { DEFAULT_SETTINGS, emptyProject } from '../src/defaults.js';
+import { cloneDeep, DEFAULT_SETTINGS, emptyProject } from '../src/defaults.js';
 import { buildPath, deg2rad } from '../src/geometry.js';
 import { makeInterpolator } from '../src/heading.js';
 import { PRESETS } from '../src/presets.js';
@@ -239,7 +239,9 @@ test('settings saved before named poses existed gain the team poses once', () =>
 
 test('activeAt reports the step and the commands running at a time', () => {
   const up = PRESETS.find((p) => p.id === 'up').make();
-  const sim = run(up);
+  const withPark = cloneDeep(DEFAULT_SETTINGS);
+  withPark.match.showPark = true;
+  const sim = simulate(resolveProject(up, withPark, 'blue'), withPark);
   let a = sim.activeAt(1);
   assert.equal(a.phase, 'routine');
   assert.equal(a.item.stepId, 'u1');

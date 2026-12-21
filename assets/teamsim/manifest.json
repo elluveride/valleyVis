@@ -12,46 +12,41 @@
     "pedroRevhub": "3.0.1",
     "valleyLib": "2.0.0"
   },
-  "builtAt": "2026-12-18T15:51:30.400Z",
+  "builtAt": "2026-12-21T16:56:44.947Z",
   "opModes": [
     {
-      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueDown",
-      "name": "Simple Blue Down",
+      "fqcn": "org.firstinspires.ftc.team2844.autos.blue.BlueDown",
+      "name": "Blue Down",
       "group": "Blue"
     },
     {
-      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueSolo",
-      "name": "Simple Blue Solo",
+      "fqcn": "org.firstinspires.ftc.team2844.autos.blue.BlueSolo",
+      "name": "Blue Solo",
       "group": "Blue"
     },
     {
-      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueTestSolo",
-      "name": "Simple Blue Solo Test",
+      "fqcn": "org.firstinspires.ftc.team2844.autos.blue.BlueUp",
+      "name": "Blue Up",
       "group": "Blue"
     },
     {
-      "fqcn": "org.firstinspires.ftc.team2844simple.autos.blue.BlueUp",
-      "name": "Simple Blue Up",
-      "group": "Blue"
-    },
-    {
-      "fqcn": "org.firstinspires.ftc.team2844simple.autos.red.RedDown",
-      "name": "Simple Red Down",
+      "fqcn": "org.firstinspires.ftc.team2844.autos.red.RedDown",
+      "name": "Red Down",
       "group": "Red"
     },
     {
-      "fqcn": "org.firstinspires.ftc.team2844simple.autos.red.RedSolo",
-      "name": "Simple Red Solo",
+      "fqcn": "org.firstinspires.ftc.team2844.autos.red.RedSolo",
+      "name": "Red Solo",
       "group": "Red"
     },
     {
-      "fqcn": "org.firstinspires.ftc.team2844simple.autos.red.RedUp",
-      "name": "Simple Red Up",
+      "fqcn": "org.firstinspires.ftc.team2844.autos.red.RedUp",
+      "name": "Red Up",
       "group": "Red"
     }
   ],
   "fsm": {
-    "fqcn": "org.firstinspires.ftc.team2844simple.autos.routines.DetectionFactory",
+    "fqcn": "org.firstinspires.ftc.team2844.autos.routines.DetectionFactory",
     "simple": "DetectionFactory",
     "states": [
       "SEARCH",
@@ -65,15 +60,56 @@
   "camera": {
     "width": 640,
     "height": 360,
-    "tilt": 15,
-    "heightOnRobot": 9.5,
+    "tilt": 30,
+    "heightOnRobot": 6,
     "direction": 0,
     "vFov": 42.4,
     "hFov": 69.2,
-    "forward": 8.5,
-    "right": -0.25,
+    "forward": 6,
+    "right": 0,
     "name": "frontCamera",
     "minArea": 700
   },
+  "cameras": [
+    {
+      "width": 640,
+      "height": 360,
+      "tilt": 30,
+      "heightOnRobot": 6,
+      "direction": 0,
+      "vFov": 42.4,
+      "hFov": 69.2,
+      "forward": 6,
+      "right": 0,
+      "name": "frontCamera",
+      "minArea": 700
+    },
+    {
+      "width": 640,
+      "height": 360,
+      "tilt": 30,
+      "heightOnRobot": 8,
+      "direction": -90,
+      "vFov": 42.4,
+      "hFov": 69.2,
+      "forward": 0,
+      "right": 7,
+      "name": "rightCamera",
+      "minArea": 700
+    },
+    {
+      "width": 640,
+      "height": 360,
+      "tilt": 30,
+      "heightOnRobot": 8,
+      "direction": 90,
+      "vFov": 42.4,
+      "hFov": 69.2,
+      "forward": 0,
+      "right": -7,
+      "name": "leftCamera",
+      "minArea": 700
+    }
+  ],
   "warnings": []
 }

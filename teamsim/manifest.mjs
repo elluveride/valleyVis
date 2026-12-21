@@ -11,6 +11,7 @@ const manifest = {
   autoRoute: info.hasAutoRoute,
   detection: info.hasDetection,
   camera: info.camera,
+  cameras: info.cameras,
   warnings: info.warnings,
 };
 fs.writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);

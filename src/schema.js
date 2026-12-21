@@ -196,11 +196,11 @@ export function simScenario(raw) {
       side: run.side === 'audience' ? 'audience' : 'back',
       start: startRaw && isNum(startRaw.x) && isNum(startRaw.y) ? { x: startRaw.x, y: startRaw.y, h: isNum(startRaw.h) ? startRaw.h : 0 } : null,
       seconds: clampNum(run.seconds, 30, 1, 60),
-      preload: Math.round(clampNum(run.preload, 0, 0, 3)),
+      preload: isNum(run.preload) ? Math.round(clampNum(run.preload, 0, 0, 6)) : null, // null: what the team code starts with (MatchInfo)
       noisePx: clampNum(run.noisePx, 0.7, 0, 20),
       latency: clampNum(run.latency, 0.08, 0, 1),
       flywheelLag: clampNum(run.flywheelLag, 0.6, 0.05, 3),
-      capacity: Math.round(clampNum(run.capacity, 3, 1, 6)),
+      capacity: isNum(run.capacity) ? Math.round(clampNum(run.capacity, 4, 1, 8)) : null, // null: at least the preload
     },
   };
 }
@@ -251,6 +251,8 @@ export function normalizeSettings(raw) {
       if (d.h !== null && !s.points.some((p) => p.name === d.name)) s.points.push({ ...d });
     }
   }
+  // version 4 turns the old park route off once (it can still be turned back on)
+  if (savedVersion !== null && savedVersion < 4) s.match.showPark = false;
   s.commands = uniqueIds(s.commands.map(command).filter(Boolean), 'cmd');
   // the park pose and middle corridor may be numbers or expressions; conform() only keeps the default's type
   const rawPark = isObj(raw) && isObj(raw.park) ? raw.park : {};

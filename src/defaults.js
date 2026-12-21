@@ -1,7 +1,7 @@
 // Defaults seeded from Team2844_Season2026/team2844simple (Constants.java, PedroConstants.java,
 // commands/, AutoBase.java). Everything here is editable on the Settings page.
 
-export const SETTINGS_VERSION = 3; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17
+export const SETTINGS_VERSION = 4; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off
 
 const TEAM = 'org.firstinspires.ftc.team2844simple';
 
@@ -112,7 +112,7 @@ export const DEFAULT_SETTINGS = {
     parkTimeout: 9.75, // AutoBase: GoToCmd(routeToPark).withTimeout(9.75)
     autoLength: 30,
     enforceTimeout: true, // cut the routine at routineTimeout during playback, like AutoBase
-    showPark: true,
+    showPark: false, // the old routeToPark preview; team2844's AutoBase now parks with autoRoute()
     wallTolerance: 0.5, // in the robot may poke past a wall before it's flagged
   },
   park: {

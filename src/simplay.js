@@ -64,7 +64,9 @@ export function summarize(r) {
   const picked = ev('intake').length;
   const shot = ev('shot').length;
   lines.push(`${(r.frames[r.frames.length - 1]?.t ?? 0).toFixed(1)} s · ${picked} picked up · ${shot} shot`);
-  const canceled = ev('canceled');
+  // the OpMode stopping at the end cancels whatever is still running: not news
+  const endT = r.frames[r.frames.length - 1]?.t ?? Infinity;
+  const canceled = ev('canceled').filter((c) => c.t < endT - 0.05);
   for (const c of canceled) {
     const f = r.frames[frameIndex(r, c.t)];
     lines.push(`At ${c.t.toFixed(2)} s the scheduler canceled ${c.text}${f?.state ? ` (the state machine was in ${f.state})` : ''}. A command scheduled while another holds the same subsystem cancels it: anything after that point did not run.`);

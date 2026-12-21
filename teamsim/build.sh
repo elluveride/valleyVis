@@ -5,7 +5,7 @@
 #   teamsim/build.sh ~/FtcRobotController  # your own checkout, with changes you have not pushed
 #   TEAM_REF=my-branch teamsim/build.sh    # another branch
 #
-# It compiles the team's Team2844_Season2026 code (team2844simple + team2844global, without the
+# It compiles the team's Team2844_Season2026 code (team2844 + team2844global, without the
 # TeleOps), Pedro Pathing and ValleyLib at the versions the team's Gradle files ask for, plus the
 # simulator's stand-ins for the FTC SDK, to JavaScript with TeaVM. The result goes to
 # assets/teamsim/ and the web page picks it up on the next load.

@@ -40,7 +40,7 @@ export function webcamFootprint(cam, pose) {
   if (!cam) return [];
   const rad = (d) => (d * Math.PI) / 180;
   const W = cam.width || 640;
-  const H = cam.height || 360;
+  const H = cam.height || 360; // image height in pixels (heightOnRobot is the mount height)
   const ballZ = RADIUS.pollen;
   const fx = W / 2 / Math.tan(rad(cam.hFov) / 2);
   const fy = H / 2 / Math.tan(rad(cam.vFov) / 2);
@@ -143,7 +143,7 @@ export function drawSimScene(ctx, view, store, handles, H) {
       if (ui.view.labels) H.drawLabel(ctx, { x: s.x + rp - 6, y: s.y }, `#${id}`, '#e5e7eb');
     }
     const pose = simPose(run, t);
-    drawCamera(ctx, view, info?.camera, pose, H);
+    for (const cam of info?.cameras || [info?.camera]) drawCamera(ctx, view, cam, pose, H);
     H.drawRobot(ctx, view, pose, robot, { stroke: '#ffffff', fill: `${allianceColor}66`, width: 2, nose: true });
     if (fr.held) {
       const s = view.toScreen(pose);
@@ -161,7 +161,7 @@ export function drawSimScene(ctx, view, store, handles, H) {
   });
   const start = simStartPose(store);
   if (start) {
-    drawCamera(ctx, view, info?.camera, start, H);
+    for (const cam of info?.cameras || [info?.camera]) drawCamera(ctx, view, cam, start, H);
     H.drawRobot(ctx, view, start, robot, { stroke: allianceColor, dash: [4, 3], width: 1.5, nose: true });
     if (scenario.run.what === 'fsm') {
       const s = view.toScreen(start);

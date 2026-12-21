@@ -26,7 +26,8 @@ public class SimMotor implements DcMotorEx {
     /** extra current (mA) and until when, set by the world (a ball in the intake) */
     public double spikeMa;
     public double spikeUntil;
-    public double maxTicksPerSecond = 2800;
+    /** a loaded motor tops out near the SDK's "achievable" speed (85 % of free speed), not the free speed */
+    public double maxTicksPerSecond = MotorConfigurationType.getUnspecifiedMotorType().getAchieveableMaxTicksPerSecond();
     public double lagSeconds = 0.15;
 
     public SimMotor(String name) { this.name = name; }
@@ -43,7 +44,7 @@ public class SimMotor implements DcMotorEx {
     public void setDirection(Direction d) { direction = d; }
     public Direction getDirection() { return direction; }
     public MotorConfigurationType getMotorType() { return type; }
-    public void setMotorType(MotorConfigurationType t) { type = t; }
+    public void setMotorType(MotorConfigurationType t) { type = t; maxTicksPerSecond = t.getAchieveableMaxTicksPerSecond(); }
     public int getPortNumber() { return 0; }
     public void setZeroPowerBehavior(ZeroPowerBehavior z) { zpb = z; }
     public ZeroPowerBehavior getZeroPowerBehavior() { return zpb; }

@@ -39,14 +39,20 @@ public final class TeamSim {
         SimWorld.robotWidth = Generated.robotWidth();
         Generated.configureRobot(SimRobot.current());
         SimWorld.gateOpenAbove = Generated.gateOpenAbove();
-        Map<String, Object> c = Json.obj(Json.parse(Generated.CAMERA_JSON));
-        SimWorld.cam.tilt = Json.num(c, "tilt", 15);
-        SimWorld.cam.height = Json.num(c, "heightOnRobot", 18);
-        SimWorld.cam.forward = Json.num(c, "forward", 0);
-        SimWorld.cam.right = Json.num(c, "right", 0);
-        SimWorld.cam.direction = Json.num(c, "direction", 0);
-        SimWorld.cam.vFov = Json.num(c, "vFov", 40);
-        SimWorld.cam.hFov = Json.num(c, "hFov", 50);
+        SimWorld.cams.clear();
+        for (Object o : Json.arr(Json.parse(Generated.CAMERAS_JSON))) {
+            Map<String, Object> c = Json.obj(o);
+            SimWorld.Camera k = new SimWorld.Camera();
+            k.tilt = Json.num(c, "tilt", 15);
+            k.height = Json.num(c, "heightOnRobot", 18);
+            k.forward = Json.num(c, "forward", 0);
+            k.right = Json.num(c, "right", 0);
+            k.direction = Json.num(c, "direction", 0);
+            k.vFov = Json.num(c, "vFov", 40);
+            k.hFov = Json.num(c, "hFov", 50);
+            SimWorld.cams.put(Json.str(c, "name", ""), k);
+            if (SimWorld.cams.size() == 1) SimWorld.cam = k;
+        }
     }
 
     /** what the team's code says: robot size, obstacles, named poses, OpModes, the webcam */
@@ -56,10 +62,12 @@ public final class TeamSim {
             resetAll();
             return "{\"ok\":true,\"robot\":{\"length\":" + Json.n(Generated.robotLength()) + ",\"width\":" + Json.n(Generated.robotWidth()) + "}"
                     + ",\"camera\":" + Generated.CAMERA_JSON
+                    + ",\"cameras\":" + Generated.CAMERAS_JSON
                     + ",\"opModes\":" + Generated.OPMODES_JSON
                     + ",\"fsm\":{\"name\":" + Json.q(Generated.FSM_NAME) + ",\"states\":" + Generated.FSM_STATES_JSON + ",\"available\":" + Generated.fsmAvailable() + "}"
                     + ",\"poses\":" + Generated.namedPosesJson()
                     + ",\"obstacles\":" + Generated.collisionsJson()
+                    + ",\"preload\":" + Generated.preload()
                     + ",\"alliances\":{\"blue\":" + Generated.BLUE_ALLIANCE + ",\"red\":" + Generated.RED_ALLIANCE + "}}";
         } catch (Throwable e) {
             return error("info", e);
@@ -109,13 +117,16 @@ public final class TeamSim {
         double dt = Json.num(cfg, "dt", 0.02);
         double seconds = Json.num(cfg, "seconds", 30);
         double sampleEvery = Json.num(cfg, "sampleEvery", 0.05);
-        SimWorld.capacity = (int) Json.num(cfg, "capacity", 3);
+        SimWorld.capacity = (int) Json.num(cfg, "capacity", Math.max(3, Generated.preload()));
         SimWorld.noisePx = Json.num(cfg, "noisePx", 0.7);
         SimWorld.latency = Json.num(cfg, "latency", 0.08);
         SimWorld.flywheelLag = Json.num(cfg, "flywheelLag", 0.6);
-        // balls already in the robot at the start (preloads)
-        for (int i = 0; i < (int) Json.num(cfg, "preload", 0); i++) {
-            SimWorld.addBall(SimWorld.POLLEN, -100, -100);
+        // balls already in the robot at the start (preloads): pollen, then nectar of our alliance
+        int preload = (int) Json.num(cfg, "preload", Generated.preload());
+        int preloadNectar = Math.min(preload, (int) Json.num(cfg, "preloadNectar", 0));
+        for (int i = 0; i < preload; i++) {
+            int type = i < preload - preloadNectar ? SimWorld.POLLEN : ((int) Json.num(cfg, "alliance", Generated.BLUE_ALLIANCE) == Generated.RED_ALLIANCE ? SimWorld.RED_NECTAR : SimWorld.BLUE_NECTAR);
+            SimWorld.addBall(type, -100, -100);
             SimWorld.balls.get(SimWorld.balls.size() - 1).state = "held";
             SimWorld.held++;
         }
@@ -186,7 +197,20 @@ public final class TeamSim {
             if (i > 0) sb.append(',');
             sb.append("{\"id\":").append(b.id).append(",\"type\":").append(b.type).append(",\"x\":").append(Json.n(b.x)).append(",\"y\":").append(Json.n(b.y)).append(",\"state\":").append(Json.q(b.state)).append('}');
         }
-        sb.append("],\"missingHardware\":[");
+        sb.append("],\"devices\":{\"motors\":{");
+        boolean firstDev = true;
+        for (SimMotor m : SimHardware.motors.values()) {
+            sb.append(firstDev ? "" : ",").append(Json.q(m.name)).append(":[").append(Json.n(m.power)).append(',').append(Math.round(m.velocity / 28.0 * 60.0)).append(']');
+            firstDev = false;
+        }
+        sb.append("},\"servos\":{");
+        firstDev = true;
+        for (SimServo sv : SimHardware.servos.values()) {
+            sb.append(firstDev ? "" : ",").append(Json.q(sv.name)).append(':').append(Json.n(sv.getPosition()));
+            firstDev = false;
+        }
+        sb.append("}}");
+        sb.append(",\"missingHardware\":[");
         for (int i = 0; i < SimHardware.missing.size(); i++) sb.append(i > 0 ? "," : "").append(Json.q(SimHardware.missing.get(i)));
         return sb.append("]}").toString();
     }

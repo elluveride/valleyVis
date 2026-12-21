@@ -5,7 +5,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 /** A servo that moves to its commanded position at about 0.25 s per half travel. */
 public class SimServo implements Servo {
     public final String name;
-    private double commanded = 0.5, actual = 0.5, min = 0, max = 1;
+    private double commanded = 0.0, actual = 0.0, min = 0, max = 1;
+    private boolean commandedYet = false;
     private Direction direction = Direction.FORWARD;
     public SimServo(String name) { this.name = name; }
     void step(double dt) { double d = commanded - actual; double s = 2.0 * dt; actual += Math.max(-s, Math.min(s, d)); }

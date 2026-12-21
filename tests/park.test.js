@@ -10,7 +10,8 @@ import { normalizeSettings } from '../src/schema.js';
 import { simulate } from '../src/simulate.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ ${b}`);
-const edited = (fn = () => {}) => { const s = cloneDeep(DEFAULT_SETTINGS); s.park.edited = true; fn(s.park); return s; };
+const edited = (fn = () => {}) => { const s = cloneDeep(DEFAULT_SETTINGS); s.match.showPark = true; s.park.edited = true; fn(s.park); return s; };
+const parkOn = () => { const s = cloneDeep(DEFAULT_SETTINGS); s.match.showPark = true; return s; };
 const deg = (d) => (d * Math.PI) / 180;
 
 test('team code (AutoPaths of Nov 17): across at 75%, down the corridor, in; red mirrors blue', () => {
@@ -117,7 +118,7 @@ test('older saved settings: an unedited park becomes the new team code, an edite
 test('simulation reports an edited park, and a park that cannot finish in time', () => {
   const up = PRESETS.find((x) => x.id === 'up').make();
   const run = (s) => simulate(resolveProject(up, s, 'blue'), s);
-  assert.ok(!run(DEFAULT_SETTINGS).issues.some((i) => i.stepId === '__park'));
+  assert.ok(!run(parkOn()).issues.some((i) => i.stepId === '__park'));
   assert.ok(run(edited()).issues.some((i) => i.stepId === '__park' && i.level === 'info'));
   const slow = edited();
   slow.match.parkTimeout = 1;

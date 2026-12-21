@@ -41,7 +41,9 @@ test('sampled points follow the simulated drive and carry times', () => {
   }
   const last = rows[rows.length - 1];
   assert.deepEqual([last.x, last.y], [82, 24]);
-  const withPark = pointArray(p, DEFAULT_SETTINGS, { content: 'sampled', spacing: 2, park: true }).rows;
+  const parkOn = cloneDeep(DEFAULT_SETTINGS);
+  parkOn.match.showPark = true;
+  const withPark = pointArray(p, parkOn, { content: 'sampled', spacing: 2, park: true }).rows;
   assert.ok(withPark.length > rows.length);
   near(withPark[withPark.length - 1].x, 144 - 15.875 / 2, 0.01);
   near(withPark[withPark.length - 1].y, 24, 0.01);

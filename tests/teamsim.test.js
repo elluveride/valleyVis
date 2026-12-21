@@ -136,13 +136,13 @@ test('auto route: no way there means GoToCmd does nothing, shown as an error', a
 });
 
 test('sim scenario: balls and run settings are cleaned up', () => {
-  const s = simScenario({ balls: [{ x: 10, y: 20, type: 'ours' }, { x: 'no', y: 1 }, { x: 500, y: -50, type: 'weird' }], run: { seconds: 900, preload: 7, side: 'audience' } });
+  const s = simScenario({ balls: [{ x: 10, y: 20, type: 'ours' }, { x: 'no', y: 1 }, { x: 500, y: -50, type: 'weird' }], run: { seconds: 900, preload: 9, side: 'audience' } });
   assert.equal(s.balls.length, 2);
   assert.equal(s.balls[1].type, 'pollen');
   assert.equal(s.balls[1].x, 156);
   assert.equal(s.balls[1].y, -12);
   assert.equal(s.run.seconds, 60);
-  assert.equal(s.run.preload, 3);
+  assert.equal(s.run.preload, 6);
   assert.equal(s.run.side, 'audience');
   assert.notEqual(s.balls[0].id, s.balls[1].id);
   assert.equal(simScenario(undefined).run.what, 'fsm');
@@ -150,12 +150,13 @@ test('sim scenario: balls and run settings are cleaned up', () => {
 
 test('team simulator: the detection FSM sees placed pollen, picks it up and changes state', async () => {
   await loadTeamSim();
-  const out = simulate({ mode: 'fsm', alliance: 0, side: 1, start: { x: 124, y: 100, h: Math.PI }, seconds: 8, balls: [{ x: 104, y: 104, type: 1 }, { x: 110, y: 110, type: 1 }] });
+  const out = simulate({ mode: 'fsm', alliance: 0, side: 1, start: { x: 124, y: 100, h: Math.PI }, seconds: 12, balls: [{ x: 104, y: 104, type: 1 }, { x: 110, y: 110, type: 1 }] });
   assert.ok(out.ok, out.error || out.crash);
   assert.ok(out.frames.length > 50);
   const states = stateSpans(out).map((s) => s.label);
-  assert.equal(states[0], 'SEARCH');
-  assert.ok(states.includes('INTAKE'), states.join(' → '));
+  // the team's MatchInfo starts with balls in the robot: shoot those first, then look for more
+  assert.equal(states[0], teamSim().info.preload > 0 ? 'FULL' : 'SEARCH');
+  assert.ok(states.includes('SEARCH') && states.includes('INTAKE'), states.join(' → '));
   assert.ok(out.events.some((e) => e.kind === 'intake'), 'picked something up');
   assert.ok(out.events.some((e) => e.kind === 'shot'), 'and shot it');
   assert.ok(out.frames.some((f) => f.seen && f.seen.length), 'the webcam saw a ball');
@@ -166,13 +167,13 @@ test('team simulator: the detection FSM sees placed pollen, picks it up and chan
 
 test('team simulator: a null autoRoute is an event, and the summary says what it means', async () => {
   await loadTeamSim();
-  // facing 180° at (100, 100) the robot's box overlaps the hive: autoRoute has no way out
-  const out = simulate({ mode: 'fsm', alliance: 0, side: 1, start: { x: 100, y: 100, h: Math.PI }, seconds: 3, balls: [] });
+  // facing 180° at (100, 96) the robot's box overlaps the hive: autoRoute has no way out
+  const out = simulate({ mode: 'fsm', alliance: 0, side: 1, start: { x: 100, y: 96, h: Math.PI }, seconds: 3, preload: 0, balls: [] });
   assert.ok(out.events.some((e) => e.kind === 'noroute'));
   assert.ok(summarize(out).some((l) => /returned null/.test(l)));
   // the editor's own autoRoute calls are not logged into the next run
-  autoRoute({ x: 100, y: 100, h: Math.PI }, { x: 126, y: 126, h: Math.PI });
-  const clean = simulate({ mode: 'fsm', alliance: 0, side: 1, start: { x: 124, y: 100, h: Math.PI }, seconds: 0.5, balls: [] });
+  autoRoute({ x: 100, y: 96, h: Math.PI }, { x: 126, y: 126, h: Math.PI });
+  const clean = simulate({ mode: 'fsm', alliance: 0, side: 1, start: { x: 124, y: 100, h: Math.PI }, seconds: 0.5, preload: 0, balls: [] });
   assert.ok(!clean.events.some((e) => e.kind === 'noroute' && e.t < 0.7));
 });
 

@@ -30,7 +30,9 @@ public final class SimWorld {
 
     public static final List<Ball> balls = new ArrayList<>();
     public static final List<String> events = new ArrayList<>();
-    public static final Camera cam = new Camera();
+    public static Camera cam = new Camera();
+    /** every webcam the team's code builds, by its hardware name */
+    public static final java.util.Map<String, Camera> cams = new java.util.HashMap<>();
     public static int held;
     public static int capacity = 3;
     public static double noisePx = 0.7, latency = 0.08, frameDt = 1.0 / 30.0, robotLength = 18, robotWidth = 18;
@@ -78,6 +80,38 @@ public final class SimWorld {
         events.add("{\"t\":" + Json.n(SimClock.t()) + ",\"kind\":" + Json.q(kind) + ",\"text\":" + Json.q(text) + "}");
     }
 
+    static String flywheel(String name) { return name.toLowerCase().replaceAll("[0-9]+$", ""); }
+
+    /** the flywheel a ball of this type leaves through: "pollenShooter" for pollen when there is one */
+    static SimMotor shooterFor(int type) {
+        String want = type == POLLEN ? "pollen" : "nectar";
+        SimMotor any = null;
+        for (SimMotor m : SimHardware.motors.values()) {
+            String n = m.name.toLowerCase();
+            if (!n.contains("shooter")) continue;
+            if (n.contains(want)) return m;
+            if (!n.contains("pollen") && !n.contains("nectar") && (any == null || Math.abs(m.velocity) > Math.abs(any.velocity))) any = m;
+        }
+        return any;
+    }
+
+    /** gate servos that let this ball type through: the matching one if gates are per type, else all */
+    static boolean gateOpenFor(int type) {
+        String want = type == POLLEN ? "pollen" : "nectar";
+        boolean typed = false, typedOpen = false, allOpen = true, anyGate = false;
+        for (SimServo g : SimHardware.servos.values()) {
+            String n = g.name.toLowerCase();
+            if (!n.contains("gate")) continue;
+            anyGate = true;
+            boolean open = g.actual() >= gateOpenAbove;
+            if (n.contains("pollen") || n.contains("nectar")) {
+                if (n.contains(want)) { typed = true; typedOpen = open; }
+            } else if (!open) allOpen = false;
+        }
+        if (typed) return typedOpen;
+        return anyGate && allOpen;
+    }
+
     static SimMotor role(String part) {
         for (SimMotor m : SimHardware.motors.values()) if (m.name.toLowerCase().contains(part)) return m;
         return null;
@@ -88,11 +122,20 @@ public final class SimWorld {
             if (m.name.toLowerCase().contains("shooter")) m.lagSeconds = flywheelLag;
             m.step(dt);
         }
-        // motors on one flywheel ("shooter1", "shooter2") turn together
-        double sum = 0;
-        int n = 0;
-        for (SimMotor m : SimHardware.motors.values()) if (m.name.toLowerCase().contains("shooter")) { sum += m.velocity; n++; }
-        if (n > 1) for (SimMotor m : SimHardware.motors.values()) if (m.name.toLowerCase().contains("shooter")) m.velocity = sum / n;
+        // motors on one flywheel ("shooter1", "shooter2") turn together; "nectarShooter" and
+        // "pollenShooter" are two flywheels
+        java.util.Map<String, double[]> wheels = new java.util.HashMap<>();
+        for (SimMotor m : SimHardware.motors.values()) {
+            if (!m.name.toLowerCase().contains("shooter")) continue;
+            double[] a = wheels.computeIfAbsent(flywheel(m.name), k -> new double[2]);
+            a[0] += m.velocity; a[1]++;
+        }
+        for (SimMotor m : SimHardware.motors.values()) {
+            if (!m.name.toLowerCase().contains("shooter")) continue;
+            double[] a = wheels.get(flywheel(m.name));
+            if (a[1] > 1) m.velocity = a[0] / a[1];
+        }
+        SimHardware.stepDigital();
         for (SimServo s : SimHardware.servos.values()) s.step(dt);
         SimRobot r = SimRobot.current();
         r.step(dt);
@@ -119,6 +162,7 @@ public final class SimWorld {
                     held++;
                     intake.spikeMa = 1400;
                     intake.spikeUntil = SimClock.t() + 0.25;
+                    SimHardware.pulse("in");
                     event("intake", (b.type == POLLEN ? "pollen" : "nectar") + " " + b.id + " picked up (" + held + " held)");
                 }
             }
@@ -130,6 +174,7 @@ public final class SimWorld {
                 b.x = r.x + c * (robotLength / 2 + 5);
                 b.y = r.y + s * (robotLength / 2 + 5);
                 held--;
+                SimHardware.pulse("in");
                 lastEject = SimClock.t();
                 event("outtake", "ball " + b.id + " pushed back out");
                 break;
@@ -140,19 +185,17 @@ public final class SimWorld {
     static void shooter() {
         SimMotor transfer = role("transfer");
         if (transfer == null || held <= 0) return;
-        boolean gatesOpen = !SimHardware.servos.isEmpty();
-        for (SimServo g : SimHardware.servos.values()) if (g.name.toLowerCase().contains("gate") && g.actual() < gateOpenAbove) gatesOpen = false;
-        if (transfer.power > 0.25 && gatesOpen && SimClock.t() - lastFeed > 0.35) {
-            for (Ball b : balls) {
-                if (!b.state.equals("held")) continue;
-                b.state = "shot";
-                held--;
-                lastFeed = SimClock.t();
-                double tps = 0;
-                for (SimMotor m : SimHardware.motors.values()) if (m.name.toLowerCase().contains("shooter")) tps = Math.max(tps, Math.abs(m.velocity));
-                event("shot", "ball " + b.id + " shot at " + Math.round(tps / 28.0 * 60.0) + " rpm (" + held + " left)");
-                break;
-            }
+        if (transfer.power <= 0.25 || SimClock.t() - lastFeed <= 0.35) return;
+        for (Ball b : balls) {
+            if (!b.state.equals("held") || !gateOpenFor(b.type)) continue;
+            SimMotor wheel = shooterFor(b.type);
+            b.state = "shot";
+            held--;
+            lastFeed = SimClock.t();
+            if (wheel != null) SimHardware.pulse(wheel.name.toLowerCase().contains("pollen") ? "pollen" : wheel.name.toLowerCase().contains("nectar") ? "nectar" : "out");
+            double tps = wheel == null ? 0 : Math.abs(wheel.velocity);
+            event("shot", (b.type == POLLEN ? "pollen " : "nectar ") + b.id + " shot" + (wheel == null ? "" : " by " + wheel.name) + " at " + Math.round(tps / 28.0 * 60.0) + " rpm (" + held + " left)");
+            break;
         }
     }
 
@@ -170,6 +213,8 @@ public final class SimWorld {
         for (VisionPortal portal : VisionPortal.ALL) {
             if (portal.getCameraState() != VisionPortal.CameraState.STREAMING) continue;
             int w = portal.resolution.getWidth(), hgt = portal.resolution.getHeight();
+            String camName = portal.camera instanceof org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName ? ((org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName) portal.camera).name : "";
+            Camera k = cams.getOrDefault(camName, cam);
             for (VisionProcessor vp : portal.simEnabledProcessors()) {
                 if (!(vp instanceof ColorBlobLocatorProcessor)) continue;
                 ColorBlobLocatorProcessor proc = (ColorBlobLocatorProcessor) vp;
@@ -178,7 +223,7 @@ public final class SimWorld {
                     if (!b.state.equals("field")) continue;
                     double[] col = YCRCB[b.type];
                     if (!proc.getTargetColorRange().containsYCrCb(col[0], col[1], col[2])) continue;
-                    ColorBlobLocatorProcessor.Blob blob = project(b, p, w, hgt);
+                    ColorBlobLocatorProcessor.Blob blob = project(k, b, p, w, hgt);
                     if (blob != null) blobs.add(blob);
                 }
                 proc.simSetFrame(blobs);
@@ -187,7 +232,7 @@ public final class SimWorld {
     }
 
     /** a pinhole camera: where the ball's centre lands in the image, or null if it is out of view */
-    static ColorBlobLocatorProcessor.Blob project(Ball b, double[] pose, int w, int hgt) {
+    static ColorBlobLocatorProcessor.Blob project(Camera cam, Ball b, double[] pose, int w, int hgt) {
         double h = pose[3];
         double cx = pose[1] + cam.forward * Math.cos(h) + cam.right * Math.sin(h);
         double cy = pose[2] + cam.forward * Math.sin(h) - cam.right * Math.cos(h);
