@@ -104,7 +104,7 @@ tests.startPose = async (browser, url) => {
   const page = await newPage(browser, url);
   const t = helpers(page);
   const before = await t.project();
-  const from = await t.at(87, 137);
+  const from = await t.at(87.5, 137.5);
   const to = await t.at(60, 120);
   await t.drag(from, to);
   let p = await t.project();
@@ -459,7 +459,7 @@ tests.shareLinks = async (browser, url) => {
   check('share: the link opens the same routine in a fresh browser', JSON.stringify(got) === JSON.stringify(original), got.name);
   check('share: the receiver keeps their own example too', (await o.ev(() => window.valleyVis.store.routines())).length === 2);
   check('share: the hash is cleared so a reload does not import twice', (await other.evaluate(() => location.hash)) === '');
-  check('share: receiver settings are untouched by a routine-only link', (await o.settings()).robot.length === 18);
+  check('share: receiver settings are untouched by a routine-only link', (await o.settings()).robot.length === 17.04);
   await other.reload();
   await other.waitForFunction(() => !!window.valleyVis);
   check('share: reload does not add another copy', (await o.ev(() => window.valleyVis.store.routines())).length === 2);
@@ -483,7 +483,7 @@ tests.shareLinks = async (browser, url) => {
   await no.goto(link2);
   await no.waitForFunction(() => !!window.valleyVis);
   await no.waitForTimeout(400);
-  check('share: declining keeps your settings but still opens the routine', (await no.evaluate(() => window.valleyVis.store.state.settings.robot.length)) === 18 && (await no.evaluate(() => window.valleyVis.store.state.project.name)) === original.name);
+  check('share: declining keeps your settings but still opens the routine', (await no.evaluate(() => window.valleyVis.store.state.settings.robot.length)) === 17.04 && (await no.evaluate(() => window.valleyVis.store.state.project.name)) === original.name);
   await ctxNo.close();
   // damaged links fail politely
   for (const bad of ['#r=1AAAA', '#r=0bm90IGpzb24', '#r=9zzz', '#r=', '#r=0e30']) {
@@ -536,7 +536,7 @@ tests.settings = async (browser, url) => {
   await len.fill('20');
   await len.press('Tab');
   const startAfter = await t.ev(() => window.valleyVis.store.derived().resolved.start);
-  check('settings: robot length feeds the L expression', near(startAfter.x, 96 - 10) && near(startBefore.x, 96 - 9), JSON.stringify([startBefore.x, startAfter.x]));
+  check('settings: robot length feeds the L expression', near(startAfter.x, 96 - 10) && near(startBefore.x, 96 - 17.04 / 2), JSON.stringify([startBefore.x, startAfter.x]));
   check('settings: focus moves to the next field on Tab', (await t.ev(() => document.activeElement?.getAttribute('data-key'))) === 'set.rw');
   // every section renders
   for (const name of ['Motion', 'Match timing', 'Field view', 'Constants', 'Named points', 'Commands', 'Java export', 'Import / reset', 'Robot']) {
@@ -560,7 +560,7 @@ tests.settings = async (browser, url) => {
   await dl.saveAs(file);
   page.once('dialog', (d) => d.accept());
   await page.click('button:has-text("Reset everything")');
-  check('settings: reset restores defaults', (await t.settings()).robot.length === 18 && (await t.settings()).constants.length === 0);
+  check('settings: reset restores defaults', (await t.settings()).robot.length === 17.04 && (await t.settings()).constants.length === 0);
   await page.setInputFiles('#settingsOverlay input[type="file"]', file);
   await page.waitForTimeout(150);
   const s2 = await t.settings();

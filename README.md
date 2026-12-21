@@ -1,6 +1,6 @@
 # ValleyVis
 
-An auto path visualizer for **ValleyLib 2.0.0 + Pedro Pathing 3.0.x** on the FTC **BIOBUZZ** field. It works like the Pedro Pathing Visualizer, and it exports Java you can paste straight into a `team2844` auto (`AutoBase` + `PedroAutoDsl`). The examples are the team's Up, Down and Solo routines, and the defaults match `Constants` (L = 18, W = 14) and `GlobalConstants`.
+An auto path visualizer for **ValleyLib 2.0.0 + Pedro Pathing 3.0.x** on the FTC **BIOBUZZ** field. It works like the Pedro Pathing Visualizer, and it exports Java you can paste straight into a `team2844` auto (`AutoBase` + `PedroAutoDsl`). The examples are the team's Up, Down and Solo routines, and the defaults match `Constants` (L = 17.04, W = 12.83, from the CAD) and `GlobalConstants`.
 
 Everything is editable:
 - **Paths:** lines, Bézier curves with any number of control points, and multi-segment paths.

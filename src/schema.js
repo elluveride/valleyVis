@@ -281,6 +281,7 @@ export function normalizeSettings(raw) {
   if (savedVersion !== null && savedVersion < 6) toTeam2844(s);
   if (savedVersion !== null && savedVersion < 7 && s.match?.routineTimeout === 20) s.match.routineTimeout = 25; // the old default; AutoBase uses 25
   if (savedVersion !== null && savedVersion < 7 && s.match?.parkTimeout === 9.75) s.match.parkTimeout = 4.75;
+  if (savedVersion !== null && savedVersion < 8 && s.robot?.length === 18 && s.robot?.width === 14) { s.robot.length = 17.04; s.robot.width = 12.83; } // team2844 Constants from the CAD
   // the park pose and middle corridor may be numbers or expressions; conform() only keeps the default's type
   const rawPark = isObj(raw) && isObj(raw.park) ? raw.park : {};
   const rp = isObj(rawPark.pose) ? rawPark.pose : {};

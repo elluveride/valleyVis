@@ -125,6 +125,6 @@ test('Up preset simulates and its park route mirrors AutoPaths.routeToPark', () 
   assert.ok(sim.routineTotal < DEFAULT_SETTINGS.match.routineTimeout);
   const legs = parkLegs({ x: 96, y: 108, h: -Math.PI / 2 }, 'blue', DEFAULT_SETTINGS);
   near(legs[0][1].x, 120); // x >= 96 is not "in the middle" -> 120 corridor
-  near(legs[2][1].x, 144 - 18 / 2);
+  near(legs[2][1].x, 144 - 17.04 / 2);
   near(legs[2][1].y, 24);
 });

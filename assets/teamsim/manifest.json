@@ -2,9 +2,9 @@
   "team": {
     "repo": "ValleyX/FtcRobotController",
     "module": "Team2844_Season2026",
-    "commit": "5420a85",
-    "date": "2026-12-21T18:47:10+00:00",
-    "message": "Set C920 and Limelight mount numbers from the robot CAD",
+    "commit": "f8b7822",
+    "date": "2026-12-21T19:00:22+00:00",
+    "message": "Set robot width, length and height from the robot CAD",
     "uncommitted": false
   },
   "libraries": {
@@ -12,7 +12,7 @@
     "pedroRevhub": "3.0.1",
     "valleyLib": "2.0.0"
   },
-  "builtAt": "2026-12-21T18:51:08.437Z",
+  "builtAt": "2026-12-21T19:00:51.664Z",
   "opModes": [
     {
       "fqcn": "org.firstinspires.ftc.team2844.autos.blue.BlueDown",

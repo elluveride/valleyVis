@@ -1,7 +1,7 @@
 // Defaults seeded from Team2844_Season2026/team2844 (Constants.java, PedroConstants.java,
 // commands/, AutoBase.java, the Up/Down/Solo routines). Everything here is editable on the Settings page.
 
-export const SETTINGS_VERSION = 7; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off; 5: CAD outline; 6: team2844 export, front bar starts in; 7: routine timeout 25 s and park 4.75 s like AutoBase
+export const SETTINGS_VERSION = 8; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off; 5: CAD outline; 6: team2844 export, front bar starts in; 7: routine timeout 25 s and park 4.75 s like AutoBase; 8: robot size from the CAD
 
 export const TEAM = 'org.firstinspires.ftc.team2844';
 export const OLD_TEAM = 'org.firstinspires.ftc.team2844simple';
@@ -112,8 +112,8 @@ export const DEFAULT_POINTS = [
 export const DEFAULT_SETTINGS = {
   version: SETTINGS_VERSION,
   robot: {
-    length: 18, // front-to-back, along the heading (team2844 Constants.ROBOT_LENGTH)
-    width: 14, // side-to-side (team2844 Constants.ROBOT_WIDTH)
+    length: 17.04, // front-to-back, along the heading (team2844 Constants.ROBOT_LENGTH)
+    width: 12.83, // side-to-side (team2844 Constants.ROBOT_WIDTH)
     lengthJava: 'Constants.ROBOT_LENGTH',
     widthJava: 'Constants.ROBOT_WIDTH',
     shape: 'cad', // 'cad': the outline from the robot's STEP file (src/robotcad.js); 'box': L x W

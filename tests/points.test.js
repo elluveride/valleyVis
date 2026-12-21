@@ -13,7 +13,7 @@ const near = (a, b, eps = 0.002) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈
 test('waypoints: start, every joint and end, with the heading the robot really has there', () => {
   const { rows } = pointArray(solo(), DEFAULT_SETTINGS);
   assert.deepEqual(rows.map((r) => r.label), ['start', 'intakeFromGarden', 'underpassFromGarden joint 1', 'flippedShoot', 'xFlower', 'flippedShoot']);
-  near(rows[0].x, 72 + 18 / 2);
+  near(rows[0].x, 72 + 17.04 / 2);
   near(rows[0].h, 0);
   assert.deepEqual([rows[3].x, rows[3].y, rows[3].h], [82, 24, 45]);
 });
@@ -45,7 +45,7 @@ test('sampled points follow the simulated drive and carry times', () => {
   parkOn.match.showPark = true;
   const withPark = pointArray(p, parkOn, { content: 'sampled', spacing: 2, park: true }).rows;
   assert.ok(withPark.length > rows.length);
-  near(withPark[withPark.length - 1].x, 144 - 18 / 2, 0.01);
+  near(withPark[withPark.length - 1].x, 144 - 17.04 / 2, 0.01);
   near(withPark[withPark.length - 1].y, 24, 0.01);
 });
 
@@ -83,7 +83,7 @@ test('labels with commas or quotes stay intact in CSV', () => {
   const p = solo();
   p.steps[1].endName = 'garden, "far" corner';
   const csv = pointArray(p, DEFAULT_SETTINGS, { format: 'csv' }).text;
-  assert.match(csv, /^"garden, ""far"" corner",135,137,0$/m);
+  assert.match(csv, /^"garden, ""far"" corner",135\.48,137\.585,0$/m);
 });
 
 test('an empty routine still exports its start pose', () => {
