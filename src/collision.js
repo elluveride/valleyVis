@@ -1,5 +1,6 @@
-// Keep-out checks: the robot footprint (rotated L x W rectangle) must stay at least
+// Keep-out checks: the robot footprint (the CAD outline, or an L x W rectangle) must stay at least
 // `clearance` inches away from every enabled zone, measured from the robot's edge.
+import { robotCheckPoly } from './robotshape.js';
 
 export function robotCorners(pose, L, W) {
   const c = Math.cos(pose.h);
@@ -108,16 +109,33 @@ export function itemPoses(item) {
   return [item.motion.pose];
 }
 
+function bounds(pts) {
+  let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  return { x0, y0, x1, y1 };
+}
+
+const zoneBounds = (z) => (z.kind === 'circle' ? { x0: z.cx - z.r, y0: z.cy - z.r, x1: z.cx + z.r, y1: z.cy + z.r } : bounds(z.pts));
+
+/** a lower bound on the distance between two shapes, from their bounding boxes */
+function boxGap(a, b) {
+  return Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
+}
+
 function checkPoses(poses, zones, settings, sink, stepId) {
-  const { length: L, width: W } = settings.robot;
   const tol = settings.match.wallTolerance ?? 0.5;
+  const zb = new Map(zones.map((z) => [z, zoneBounds(z)]));
   for (const pose of poses) {
-    const poly = robotCorners(pose, L, W);
+    const poly = robotCheckPoly(pose, settings);
+    const rb = bounds(poly);
     for (const z of zones) {
       if (!z.enabled) continue;
-      const d = zoneDistance(poly, z);
       const key = `${stepId}|${z.id}`;
       const rec = sink.get(key) || { stepId, zoneId: z.id, zoneName: z.name, clearance: z.clearance, minDist: Infinity, hits: [] };
+      // exact shortcut: this far apart it can neither hit nor be the closest pass
+      const gap = boxGap(rb, zb.get(z));
+      if (gap >= z.clearance && gap >= rec.minDist) continue;
+      const d = zoneDistance(poly, z);
       rec.minDist = Math.min(rec.minDist, d);
       if (d < z.clearance - 1e-6) rec.hits.push(pose);
       sink.set(key, rec);

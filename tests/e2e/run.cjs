@@ -90,7 +90,12 @@ tests.freshLoad = async (browser, url) => {
   const size = await t.ev(() => { const c = document.getElementById('field'); return [c.clientWidth, c.clientHeight, c.width, c.height]; });
   check('fresh: canvas is square and sized', size[0] === size[1] && size[0] > 300, JSON.stringify(size));
   check('fresh: field image loaded', await t.ev(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = 'assets/field-biobuzz.webp'; })));
-  check('fresh: no problems on the team Up routine', (await t.issues()).filter((i) => i.level !== 'info').length === 0, JSON.stringify(await t.issues()));
+  // with the CAD outline and the bar out, the garden pickup (140-L/2 facing the wall) reaches the wall
+  const fresh = (await t.issues()).filter((i) => i.level !== 'info');
+  check('fresh: the only problems on the team Up routine are the front bar at the garden wall', fresh.every((i) => /past the field wall/.test(i.msg) && ['u2', 'u3'].includes(i.stepId)), JSON.stringify(fresh));
+  await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.bar = 'in'; }));
+  check('fresh: no problems on the team Up routine with the bar in', (await t.issues()).filter((i) => i.level !== 'info').length === 0, JSON.stringify(await t.issues()));
+  await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.bar = 'out'; }));
   check('fresh: no page errors', page.errors.length === 0, page.errors.join(' | '));
   await page.context().close();
 };
@@ -749,6 +754,7 @@ tests.nowReadout = async (browser, url) => {
   check('now: shows the step and its command', /Step 1/.test(await read(1)) && /Shoot/.test(await read(1)), await read(1));
   const during = await read(5);
   check('now: shows what runs during a path', /Step 2 · toGarden/.test(during) && /Intake \+ transfer/.test(during), during);
+  await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.match.showPark = true; })); // off by default since AutoBase parks with autoRoute()
   const sim = await t.ev(() => ({ total: window.valleyVis.store.derived().sim.routineTotal, end: window.valleyVis.store.derived().sim.end }));
   check('now: shows the park route after the routine', /park/i.test(await read(sim.total + 0.5)), await read(sim.total + 0.5));
   check('now: says when auto is over', /finished/i.test(await read(sim.end)), await read(sim.end));
@@ -864,7 +870,8 @@ tests.parkEditing = async (browser, url) => {
   const page = await newPage(browser, url);
   const t = helpers(page);
   check('park: the old park route is off by default', (await t.settings()).match.showPark === false);
-  await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.match.showPark = true; }));
+  // the old park route is checked against the plain box here: with the CAD bar out it grazes the hive leg
+  await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.match.showPark = true; st.robot.shape = 'box'; }));
   await t.settle();
   const park = () => t.ev(() => JSON.parse(JSON.stringify(window.valleyVis.store.state.settings.park)));
   check('park: starts as the team code', (await park()).edited === false && /team code/.test(await page.locator('[data-step="__park"] .hd').innerText()));

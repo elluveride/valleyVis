@@ -1,6 +1,6 @@
 // Offline support. Network first, so an online visit always gets the newest files; the cache
 // is only used when the network is down or too slow (competition venues, captive portals).
-const CACHE = 'valleyvis-v5';
+const CACHE = 'valleyvis-v6';
 const SHELL = [
   "./",
   "assets/field-biobuzz.webp",
@@ -27,6 +27,8 @@ const SHELL = [
   "src/presets.js",
   "src/render.js",
   "src/resolve.js",
+  "src/robotcad.js",
+  "src/robotshape.js",
   "src/schema.js",
   "src/share.js",
   "src/simplay.js",

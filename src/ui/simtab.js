@@ -4,6 +4,7 @@
 import { cloneDeep } from '../defaults.js';
 import { displayDeg } from '../geometry.js';
 import { ballField, simStartPose } from '../simrender.js';
+import { cadMounts } from '../robotshape.js';
 import { frameIndex, stateSpans, summarize } from '../simplay.js';
 import { loadTeamSim, simulate, teamSim } from '../teamsim.js';
 import { h, roundTo, toast, uid } from '../util.js';
@@ -79,6 +80,7 @@ export function simConfig(app) {
     latency: run.latency,
     flywheelLag: run.flywheelLag,
     ...(run.capacity === null ? {} : { capacity: run.capacity }),
+    ...(run.cameras === 'cad' ? { mounts: cadMounts(ts.info?.cameras) } : {}),
     balls: project.sim.balls.map((b) => { const p = frame.point(b.x, b.y); return { x: p.x, y: p.y, type: ballField(b.type, ui.alliance).id }; }),
   };
   if (run.what === 'fsm') {
@@ -86,6 +88,22 @@ export function simConfig(app) {
     return { ...cfg, mode: 'fsm', start: { x: s.x, y: s.y, h: s.h } };
   }
   return { ...cfg, mode: 'opmode', opMode: run.what };
+}
+
+/** the CAD mounts next to the team code's CameraBuilder numbers, when they disagree */
+function cameraDiff(info, run) {
+  if (run.cameras !== 'cad' || !info?.cameras?.length) return [];
+  const rows = [];
+  for (const m of cadMounts(info.cameras)) {
+    const c = info.cameras.find((x) => x.name === m.name);
+    const same = ['forward', 'right', 'tilt', 'direction'].every((k) => Math.abs((c[k] || 0) - m[k]) < 0.25) && Math.abs(c.heightOnRobot - m.height) < 0.25;
+    if (!same) rows.push(`${m.name}: .heightOnRobot(${m.height}).offset(${m.forward}, ${m.right}).direction(${m.direction}).tilt(${m.tilt})   (code: ${c.heightOnRobot}, ${c.forward}, ${c.right}, ${c.direction}, ${c.tilt})`);
+  }
+  if (!rows.length) return [h('div.hint', { text: 'The team code\'s camera mounts match the CAD.' })];
+  return [
+    h('div.hint', { text: 'The webcams are simulated where the CAD has them, but the team code still turns pixels into field positions with its own numbers, so balls can show up in the wrong place, as they would on the real robot. To fix the code, set these in DetectionSubsystem\'s CameraBuilders:' }),
+    h('pre.code', { text: rows.join('\n') }),
+  ];
 }
 
 function runCard(app) {
@@ -127,6 +145,8 @@ function runCard(app) {
       fld('Flywheel lag (s)', numInput(app, 'sim.flywheel', run.flywheelLag, set((r, v) => { r.flywheelLag = v; }), { step: 0.05, min: 0.05 }), 'How long the shooter takes to get most of the way to a new speed. The team\'s PIDF runs against this.'),
       fld('Balls the robot holds', numInput(app, 'sim.capacity', run.capacity ?? Math.max(3, info?.preload ?? 0), set((r, v) => { r.capacity = Math.round(v); }), { step: 1, min: 1, max: 8 })),
     ]),
+    fld('Where the webcams are', selectInput('sim.cameras', [['cad', 'Where the CAD puts the C920s'], ['code', 'Where the team code says']], run.cameras, (v) => mutSim(app, (s2) => { s2.run.cameras = v; }))),
+    ...cameraDiff(info, run),
     h('div.hint', { text: 'Odometry is perfect, the webcam sees every ball in view whose colour is inside the team\'s ColorRange and whose blob passes the area filter, the intake grabs a ball touching the front bumper, and a ball leaves the shooter every 0.35 s while the transfer runs with the gates open.' }),
   ]));
   body.push(h('div.add-row', {}, [

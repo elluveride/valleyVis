@@ -1,7 +1,8 @@
 // Canvas drawing for the field editor. Pure-ish: takes state + derived data, draws,
 // and returns the interactive handles it drew so the pointer code can hit-test them.
 
-import { robotCorners, itemPoses } from './collision.js';
+import { itemPoses } from './collision.js';
+import { robotFootprint, frontReach, usesCad, partPoly, ROBOT_CAD } from './robotshape.js';
 import { completionAtTime } from './simulate.js';
 import { BALLS, viewFootprint } from './camera.js';
 import { drawSimScene } from './simrender.js';
@@ -9,6 +10,7 @@ import { teamSim } from './teamsim.js';
 
 export const PATH_COLORS = ['#facc15', '#22d3ee', '#a3e635', '#f472b6', '#c084fc', '#fb923c', '#34d399', '#f87171'];
 const ALLIANCE = { blue: '#3b82f6', red: '#ef4444' };
+const PART_COLORS = { wheel: 'rgba(148,163,184,0.55)', intake: 'rgba(74,222,128,0.6)', turret: 'rgba(96,165,250,0.6)', shooter: 'rgba(248,113,113,0.6)', sensor: 'rgba(192,132,252,0.7)', arm: 'rgba(250,204,21,0.6)' };
 const ORIENT_ANGLE = { right: 0, up: 90, left: 180, down: 270 }; // CCW degrees of +x on screen
 
 /** Field inches <-> canvas CSS pixels for a given "+x points" orientation. */
@@ -182,8 +184,18 @@ function centroid(pts) {
 }
 
 function drawRobot(ctx, view, pose, settings, style) {
-  const corners = robotCorners(pose, settings.robot.length, settings.robot.width);
+  const corners = robotFootprint(pose, settings);
   ctx.save();
+  // the CAD's parts, once the robot is drawn big enough to make them out
+  if (usesCad(settings) && style.nose && view.k >= 4) {
+    ctx.lineWidth = 1;
+    for (const p of ROBOT_CAD.parts) {
+      if (p.kind === 'arm' && settings.robot.bar === 'in') continue;
+      poly(ctx, view, partPoly(pose, p));
+      ctx.strokeStyle = PART_COLORS[p.kind] || 'rgba(255,255,255,0.3)';
+      ctx.stroke();
+    }
+  }
   poly(ctx, view, corners);
   if (style.fill) {
     ctx.fillStyle = style.fill;
@@ -196,7 +208,7 @@ function drawRobot(ctx, view, pose, settings, style) {
   // front edge marker
   const c = view.toScreen(pose);
   const v = view.headingVec(pose.h);
-  const half = (settings.robot.length / 2) * view.k;
+  const half = frontReach(settings) * view.k;
   ctx.setLineDash([]);
   ctx.beginPath();
   ctx.moveTo(c.x, c.y);
@@ -254,7 +266,7 @@ function handle(ctx, s, shape, color, r = 6) {
 function headingKnob(view, pose, settings) {
   const c = view.toScreen(pose);
   const v = view.headingVec(pose.h);
-  const d = (settings.robot.length / 2) * view.k + 16;
+  const d = frontReach(settings) * view.k + 16;
   return { x: c.x + v.x * d, y: c.y + v.y * d, from: c };
 }
 

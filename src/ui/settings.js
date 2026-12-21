@@ -3,6 +3,7 @@
 
 import { cloneDeep, CODE_PROFILES, DEFAULT_COMMANDS } from '../defaults.js';
 import { download, h, toast, uid } from '../util.js';
+import { ROBOT_CAD } from '../robotshape.js';
 import { checkbox, exprInput, fld, numInput, preserveFocus, selectInput, textArea, textInput } from './fields.js';
 
 const SECTIONS = [
@@ -34,8 +35,15 @@ export function createSettingsPage(overlay, app) {
   const num = (key, label, value, fn, opts = {}) => fld(label, numInput(app, `set.${key}`, value, set(fn), opts), opts.title);
 
   function robot(s) {
+    const e = ROBOT_CAD.extent[s.robot.bar === 'in' ? 'in' : 'out'];
     return [
-      h('p.hint', { text: 'Footprint used for keep-out checks and drawing. Length runs along the heading (front to back). These also feed L and W in coordinate expressions.' }),
+      h('p.hint', { text: 'Footprint used for keep-out checks, wall checks and drawing.' }),
+      h('div.form-grid', {}, [
+        fld('Footprint', selectInput('set.rshape', [['cad', 'Outline from the CAD'], ['box', 'L × W box']], s.robot.shape, (v) => store.updateSettings((st) => { st.robot.shape = v; }, { source: 'settings' }))),
+        fld('Front bar during auto', selectInput('set.rbar', [['out', 'Out (as modelled)'], ['in', 'In (retracted)']], s.robot.bar, (v) => store.updateSettings((st) => { st.robot.bar = v; }, { source: 'settings' }))),
+      ]),
+      s.robot.shape === 'cad' ? h('p.hint', { text: `From the robot STEP file: it reaches ${e.front} in ahead of the wheel centre and ${-e.back} in behind it, and is ${(e.left - e.right).toFixed(2)} in wide (bar ${s.robot.bar}). The pose is taken as the centre of the four drive wheels; if your Pinpoint offsets use another centre, the outline is off by the difference. Retracted means the bar parts are left out, not folded.` }) : h('span'),
+      h('p.hint', { text: 'Length runs along the heading (front to back). L and W feed coordinate expressions such as 144-L/2 and the Java export, whichever footprint is drawn.' }),
       h('div.form-grid', {}, [
         num('rl', 'Length L (in)', s.robot.length, (st, v) => { st.robot.length = v; }, { step: 0.125, min: 1 }),
         num('rw', 'Width W (in)', s.robot.width, (st, v) => { st.robot.width = v; }, { step: 0.125, min: 1 }),

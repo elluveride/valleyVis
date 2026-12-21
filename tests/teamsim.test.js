@@ -186,3 +186,16 @@ test('team simulator: every scanned OpMode runs without crashing', async () => {
     assert.ok(!out.crash, `${op.name}: ${out.crash}`);
   }
 });
+
+test('team sim: camera mounts from the CAD move the simulated webcams, not the team code', async () => {
+  await loadTeamSim(new URL('../assets/teamsim/', import.meta.url).href);
+  const ts = teamSim();
+  const base = { mode: 'fsm', seconds: 4, preload: 0, noisePx: 0, start: { x: 100, y: 110, h: Math.PI }, balls: [{ x: 76, y: 110, type: 1 }] };
+  const a = simulate(base);
+  const far = ts.info.cameras.map((c) => ({ name: c.name, forward: 0, right: 0, height: 8, tilt: 15, direction: (c.direction || 0) + 180 }));
+  const b = simulate({ ...base, mounts: far });
+  assert.ok(a.ok && b.ok, JSON.stringify(a.error || b.error));
+  const seen = (r) => r.frames.slice(0, 10).some((f) => f.seen.length > 0); // before the search turns the robot
+  assert.ok(seen(a), 'the team-code cameras see the ball ahead');
+  assert.ok(!seen(b), 'turned round, the cameras miss the ball ahead');
+});

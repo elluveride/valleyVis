@@ -1,7 +1,7 @@
 // Defaults seeded from Team2844_Season2026/team2844simple (Constants.java, PedroConstants.java,
 // commands/, AutoBase.java). Everything here is editable on the Settings page.
 
-export const SETTINGS_VERSION = 4; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off
+export const SETTINGS_VERSION = 5; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off; 5: CAD outline
 
 const TEAM = 'org.firstinspires.ftc.team2844simple';
 
@@ -95,6 +95,8 @@ export const DEFAULT_SETTINGS = {
     width: 15.875, // side-to-side (Constants.ROBOT_WIDTH)
     lengthJava: 'Constants.ROBOT_LENGTH',
     widthJava: 'Constants.ROBOT_WIDTH',
+    shape: 'cad', // 'cad': the outline from the robot's STEP file (src/robotcad.js); 'box': L x W
+    bar: 'out', // the front bar (Flower-Arm) during auto: 'out' or 'in'
   },
   motion: {
     // PedroConstants: maxAchievableForwardVelocity / maxAchievableStrafeVelocity (in/s).
@@ -262,7 +264,7 @@ export function emptyProject() {
     start: { name: 'start', x: '72+L/2', y: '144-W/2', h: -90 },
     steps: [],
     zones: defaultZones(),
-    sim: { balls: [], run: { what: 'fsm', side: 'back', start: null, seconds: 30, preload: 0, noisePx: 0.7, latency: 0.08, flywheelLag: 0.6, capacity: 3 } },
+    sim: { balls: [], run: { what: 'fsm', side: 'back', start: null, seconds: 30, preload: 0, noisePx: 0.7, latency: 0.08, flywheelLag: 0.6, capacity: 3, cameras: 'cad' } },
   };
 }
 

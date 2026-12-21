@@ -77,7 +77,7 @@ The Sim tab and the Auto route step run the **team's own Java** in the browser. 
 
 What is simulated (`teamsim/harness/`):
 - **Drive:** mecanum mixing from Pedro's `Mecanum`, max speeds from the team's `foresightConfig`, 0.12 s of lag. Odometry is perfect (the Pinpoint reads the true pose).
-- **Webcam:** the team's `CameraBuilder` numbers (640×360, tilt, field of view, height, offset). Every ball in view becomes a blob with the size and position a pinhole camera would see, 0.08 s late and with 0.7 px of noise, and goes through the team's `ColorBlobLocatorProcessor` filters (area, aspect ratio, circularity). So the range limit you see is the team's `MIN_AREA`.
+- **Webcam:** the team's `CameraBuilder` numbers (640×360, tilt, field of view, height, offset), except that by default each webcam sits where the CAD puts its C920 (*Simulated robot → Where the webcams are*). The team code still turns pixels into field positions with its own numbers, as on the real robot, and the tab lists the `CameraBuilder` values that would match the CAD. Every ball in view becomes a blob with the size and position a pinhole camera would see, 0.08 s late and with 0.7 px of noise, and goes through the team's `ColorBlobLocatorProcessor` filters (area, aspect ratio, circularity). So the range limit you see is the team's `MIN_AREA`.
 - **Intake, transfer, shooters:** a ball touching the front bumper is taken while the intake runs, and the intake beam break (`inBreak`) blinks so `MatchInfo.ballCount` counts it. The transfer feeds one ball every 0.35 s through the gate for its type (`pollenGate` / `nectarGate`) when that gate is open, into its own flywheel (`pollenShooter` / `nectarShooter`), whose beam break blinks as it leaves. Flywheels spin up with a 0.6 s lag (change it under *Simulated robot*) and top out at the SDK's "achievable" 85 % of free speed. Preloads default to what `MatchInfo.ballCount` starts at (4). The turret's analog encoders and the Limelight are not simulated.
 - **Time:** simulated. `System.nanoTime()`, `currentTimeMillis()` and `Thread.sleep()` in all of the code read and advance the sim clock, so a 30 s auto runs in about 0.2 s.
 
@@ -96,6 +96,30 @@ It also logs things the robot would not tell you: every command the scheduler ca
   It writes `assets/teamsim/` (about 390 KB) in roughly 10 seconds. Reload the page.
 
 `teamsim/generate.mjs` finds what to run by reading the code: `@Autonomous` OpModes, the class with `getStateMachine()` and its states, `AutoPaths` poses, the webcam builder chain and `ProcessorFactory`'s filters. If you rename things it warns in the build log and in the Sim tab card instead of failing.
+
+### Robot CAD
+
+The robot is drawn and checked with its real top-down outline, taken from the team's STEP file: wheels, intake funnels, both turrets and flywheels, the Limelight and the front bar (Flower-Arm) show once the field is big enough. *Settings → Robot* switches between the CAD outline and a plain L × W box, and sets whether the front bar is out (as modelled) or in during auto. The pose is the centre of the four drive wheels. Keep-out and wall checks use the outline's convex hull.
+
+| | from the CAD |
+|---|---|
+| Body | 12.83 in wide, 7.11 in behind the wheel centre, 9.9 in ahead of it (13.21 in with the bar out), 17.65 in tall |
+| Front C920 | 7.85 in forward, centred, lens 7.61 in up, facing ahead, 15.0° down |
+| Left C920 | 6.67 in forward, 5.59 in left, 9.46 in up, facing left (90°), 18.9° down |
+| Right C920 | 6.61 in forward, 5.60 in right, 9.45 in up, facing right (−90°), 18.9° down |
+
+Each C920's optical axis is the axis of its lens cone in the model. The CAD gives the mount, not the field of view, so the sim keeps the team code's 69.2° × 42.4°.
+
+To update it from a new STEP export (needs Python with `cadquery`, `numpy`, `scipy`, `matplotlib` and `Pillow`; a 750 MB file takes about 15 minutes):
+
+```bash
+python3 -I tools/cad/dump.py robot.step parts/    # every part as BREP + world bounding box
+python3 -I tools/cad/names.py robot.step parts/   # real part names
+python3 -I tools/cad/mesh.py parts/               # triangles for the top-down projection
+python3 -I tools/cad/outline.py parts/ src/robotcad.js
+```
+
+`outline.py` finds parts by name (`104MW` wheels, `Flower-` bar, `C920`, `Intake Funnel`, `Turret (3208`, `Flywheel`, `Limelight`), so keep those names in the CAD. The STEP file itself is not part of the site.
 
 ### Field frame
 

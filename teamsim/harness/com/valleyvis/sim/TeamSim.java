@@ -121,6 +121,19 @@ public final class TeamSim {
         SimWorld.noisePx = Json.num(cfg, "noisePx", 0.7);
         SimWorld.latency = Json.num(cfg, "latency", 0.08);
         SimWorld.flywheelLag = Json.num(cfg, "flywheelLag", 0.6);
+        // where the cameras really are (e.g. from the CAD); the team's code keeps its own numbers
+        if (cfg.get("mounts") != null) {
+            for (Object o : Json.arr(cfg.get("mounts"))) {
+                Map<String, Object> m = Json.obj(o);
+                SimWorld.Camera k = SimWorld.cams.get(Json.str(m, "name", ""));
+                if (k == null) continue;
+                k.forward = Json.num(m, "forward", k.forward);
+                k.right = Json.num(m, "right", k.right);
+                k.height = Json.num(m, "height", k.height);
+                k.tilt = Json.num(m, "tilt", k.tilt);
+                k.direction = Json.num(m, "direction", k.direction);
+            }
+        }
         // balls already in the robot at the start (preloads): pollen, then nectar of our alliance
         int preload = (int) Json.num(cfg, "preload", Generated.preload());
         int preloadNectar = Math.min(preload, (int) Json.num(cfg, "preloadNectar", 0));

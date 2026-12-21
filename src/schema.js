@@ -201,6 +201,7 @@ export function simScenario(raw) {
       latency: clampNum(run.latency, 0.08, 0, 1),
       flywheelLag: clampNum(run.flywheelLag, 0.6, 0.05, 3),
       capacity: isNum(run.capacity) ? Math.round(clampNum(run.capacity, 4, 1, 8)) : null, // null: at least the preload
+      cameras: run.cameras === 'code' ? 'code' : 'cad', // where the simulated webcams really sit
     },
   };
 }
@@ -253,6 +254,7 @@ export function normalizeSettings(raw) {
   }
   // version 4 turns the old park route off once (it can still be turned back on)
   if (savedVersion !== null && savedVersion < 4) s.match.showPark = false;
+  if (savedVersion !== null && savedVersion < 5) { s.robot.shape = 'cad'; s.robot.bar = 'out'; }
   s.commands = uniqueIds(s.commands.map(command).filter(Boolean), 'cmd');
   // the park pose and middle corridor may be numbers or expressions; conform() only keeps the default's type
   const rawPark = isObj(raw) && isObj(raw.park) ? raw.park : {};
@@ -270,6 +272,8 @@ export function normalizeSettings(raw) {
     s.park.middleEndX = isNum(rawPark.middleX) ? rawPark.middleX : s.park.middleEndX;
     s.park.firstLegSpeed = null;
   }
+  s.robot.shape = oneOf(s.robot.shape, ['cad', 'box'], 'cad');
+  s.robot.bar = oneOf(s.robot.bar, ['out', 'in'], 'out');
   s.robot.length = Math.max(0.5, s.robot.length);
   s.robot.width = Math.max(0.5, s.robot.width);
   s.field.plusX = oneOf(s.field.plusX, ['up', 'right', 'down', 'left'], 'up');

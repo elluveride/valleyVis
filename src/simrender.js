@@ -3,6 +3,7 @@
 
 import { frameIndex, simPlayback, simPose } from './simplay.js';
 import { teamSim } from './teamsim.js';
+import { cadMounts, usesCad } from './robotshape.js';
 
 const BALL_COLOR = { pollen: '#facc15', ours: null, theirs: null };
 const TYPE_ID = { 1: 'pollen', 2: 'blue', 3: 'red' };
@@ -78,7 +79,8 @@ export function drawSimScene(ctx, view, store, handles, H) {
   const frame = d.resolved.frame;
   const ts = teamSim();
   const info = ts.info;
-  const robot = { robot: { length: info?.robot.length ?? state.settings.robot.length, width: info?.robot.width ?? state.settings.robot.width } };
+  const robot = usesCad(state.settings) ? state.settings : { robot: { shape: 'box', length: info?.robot.length ?? state.settings.robot.length, width: info?.robot.width ?? state.settings.robot.width } };
+  const cams = simCameras(info, state.project.sim.run);
   const scenario = state.project.sim;
   const run = simPlayback(store);
   const allianceColor = H.ALLIANCE[ui.alliance];
@@ -143,7 +145,7 @@ export function drawSimScene(ctx, view, store, handles, H) {
       if (ui.view.labels) H.drawLabel(ctx, { x: s.x + rp - 6, y: s.y }, `#${id}`, '#e5e7eb');
     }
     const pose = simPose(run, t);
-    for (const cam of info?.cameras || [info?.camera]) drawCamera(ctx, view, cam, pose, H);
+    for (const cam of cams) drawCamera(ctx, view, cam, pose, H);
     H.drawRobot(ctx, view, pose, robot, { stroke: '#ffffff', fill: `${allianceColor}66`, width: 2, nose: true });
     if (fr.held) {
       const s = view.toScreen(pose);
@@ -161,7 +163,7 @@ export function drawSimScene(ctx, view, store, handles, H) {
   });
   const start = simStartPose(store);
   if (start) {
-    for (const cam of info?.cameras || [info?.camera]) drawCamera(ctx, view, cam, start, H);
+    for (const cam of cams) drawCamera(ctx, view, cam, start, H);
     H.drawRobot(ctx, view, start, robot, { stroke: allianceColor, dash: [4, 3], width: 1.5, nose: true });
     if (scenario.run.what === 'fsm') {
       const s = view.toScreen(start);
@@ -173,6 +175,17 @@ export function drawSimScene(ctx, view, store, handles, H) {
       if (ui.view.labels) H.drawLabel(ctx, s, 'start', '#e5e7eb');
     }
   }
+}
+
+/** the team code's webcams, moved to where the CAD puts them when the run says so */
+export function simCameras(info, run) {
+  const code = (info?.cameras || [info?.camera]).filter(Boolean);
+  if (run?.cameras === 'code') return code;
+  const mounts = cadMounts(code);
+  return code.map((c) => {
+    const m = mounts.find((x) => x.name === c.name);
+    return m ? { ...c, forward: m.forward, right: m.right, heightOnRobot: m.height, tilt: m.tilt, direction: m.direction } : c;
+  });
 }
 
 function drawCamera(ctx, view, cam, pose, H) {
