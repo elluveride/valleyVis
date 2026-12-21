@@ -1,6 +1,6 @@
 # ValleyVis
 
-An auto path visualizer for **ValleyLib 2.0.0 + Pedro Pathing 3.0.x** on the FTC **BIOBUZZ** field. It works like the Pedro Pathing Visualizer, and it exports Java you can paste straight into a `team2844simple`-style auto (`AutoBase` + `PedroAutoDsl`).
+An auto path visualizer for **ValleyLib 2.0.0 + Pedro Pathing 3.0.x** on the FTC **BIOBUZZ** field. It works like the Pedro Pathing Visualizer, and it exports Java you can paste straight into a `team2844` auto (`AutoBase` + `PedroAutoDsl`). The examples are the team's Up, Down and Solo routines, and the defaults match `Constants` (L = 18, W = 14) and `GlobalConstants`.
 
 Everything is editable:
 - **Paths:** lines, Bézier curves with any number of control points, and multi-segment paths.
@@ -99,14 +99,14 @@ It also logs things the robot would not tell you: every command the scheduler ca
 
 ### Robot CAD
 
-The robot is drawn and checked with its real top-down outline, taken from the team's STEP file: wheels, intake funnels, both turrets and flywheels, the Limelight and the front bar (Flower-Arm) show once the field is big enough. *Settings → Robot* switches between the CAD outline and a plain L × W box, and sets whether the front bar is out (as modelled) or in during auto. The pose is the centre of the four drive wheels. Keep-out and wall checks use the outline's convex hull.
+The robot is drawn and checked with its real top-down outline, taken from the team's STEP file: wheels, intake funnels, both turrets and flywheels, the Limelight and the front bar (Flower-Arm) show once the field is big enough. *Settings → Robot* switches between the CAD outline and a plain L × W box, and sets where the front bar (flower ramp) starts: in (up) by default, as on the real robot. A step whose command calls `flowerRampDown()` moves it out from that point and `flowerRampUp()` brings it back in ("Front bar out" / "Front bar in" in the command library, or a path marker), and the drawing, keep-out and wall checks follow it. The pose is the centre of the body's bounding box with the bar in, which is what `ROBOT_LENGTH`/`ROBOT_WIDTH` assume; the drive-wheel centre is 1.38 in behind it. Keep-out and wall checks use the outline's convex hull. The outline is cleaned to straight lines: edges within 12° of an axis are squared off and small slants become square steps that keep the outermost point.
 
 | | from the CAD |
 |---|---|
-| Body | 12.83 in wide, 7.11 in behind the wheel centre, 9.9 in ahead of it (13.21 in with the bar out), 17.65 in tall |
-| Front C920 | 7.85 in forward, centred, lens 7.61 in up, facing ahead, 15.0° down |
-| Left C920 | 6.67 in forward, 5.59 in left, 9.46 in up, facing left (90°), 18.9° down |
-| Right C920 | 6.61 in forward, 5.60 in right, 9.45 in up, facing right (−90°), 18.9° down |
+| Body | 12.83 in wide, 17.04 in long (8.52 in each way from the pose) with the bar in, 11.78 in ahead of the pose with it out, 17.65 in tall |
+| Front C920 | 6.47 in forward, centred, lens 7.61 in up, facing ahead, 15.0° down |
+| Left C920 | 5.29 in forward, 5.59 in left, 9.46 in up, facing left (90°), 18.9° down |
+| Right C920 | 5.23 in forward, 5.60 in right, 9.45 in up, facing right (−90°), 18.9° down |
 
 Each C920's optical axis is the axis of its lens cone in the model. The CAD gives the mount, not the field of view, so the sim keeps the team code's 69.2° × 42.4°.
 

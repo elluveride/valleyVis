@@ -86,16 +86,16 @@ tests.freshLoad = async (browser, url) => {
   const page = await newPage(browser, url);
   const t = helpers(page);
   const p = await t.project();
-  check('fresh: loads the Up example', p.steps.length === 6 && /Up/.test(p.name), JSON.stringify(p.name));
+  check('fresh: loads the Up example', p.steps.length === 9 && /Up/.test(p.name), JSON.stringify(p.name));
   const size = await t.ev(() => { const c = document.getElementById('field'); return [c.clientWidth, c.clientHeight, c.width, c.height]; });
   check('fresh: canvas is square and sized', size[0] === size[1] && size[0] > 300, JSON.stringify(size));
   check('fresh: field image loaded', await t.ev(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = 'assets/field-biobuzz.webp'; })));
-  // with the CAD outline and the bar out, the garden pickup (140-L/2 facing the wall) reaches the wall
+  // the bar starts in; flowerRampDown during the yFlower pickup (144-L/2 facing the wall) puts it past the wall
   const fresh = (await t.issues()).filter((i) => i.level !== 'info');
-  check('fresh: the only problems on the team Up routine are the front bar at the garden wall', fresh.every((i) => /past the field wall/.test(i.msg) && ['u2', 'u3'].includes(i.stepId)), JSON.stringify(fresh));
-  await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.bar = 'in'; }));
-  check('fresh: no problems on the team Up routine with the bar in', (await t.issues()).filter((i) => i.level !== 'info').length === 0, JSON.stringify(await t.issues()));
-  await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.bar = 'out'; }));
+  check('fresh: the only problems on the team Up routine are the front bar out at the yFlower wall', fresh.length > 0 && fresh.every((i) => /past the field wall/.test(i.msg) && ['u7', 'u8'].includes(i.stepId)), JSON.stringify(fresh));
+  await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.shape = 'box'; }));
+  check('fresh: no problems on the team Up routine with the plain box', (await t.issues()).filter((i) => i.level !== 'info').length === 0, JSON.stringify(await t.issues()));
+  await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.shape = 'cad'; }));
   check('fresh: no page errors', page.errors.length === 0, page.errors.join(' | '));
   await page.context().close();
 };
@@ -104,7 +104,7 @@ tests.startPose = async (browser, url) => {
   const page = await newPage(browser, url);
   const t = helpers(page);
   const before = await t.project();
-  const from = await t.at(79.9375, 136.0625);
+  const from = await t.at(87, 137);
   const to = await t.at(60, 120);
   await t.drag(from, to);
   let p = await t.project();
@@ -370,20 +370,20 @@ tests.library = async (browser, url) => {
   let l = await list();
   check('library: examples are added, not swapped in', l.length === 3 && /Down/.test(l.find((r) => r.current).name), JSON.stringify(l.map((r) => r.name)));
   // edit Down, switch to Up, edit, switch back: both edits kept, undo is per routine
-  await t.ev(() => window.valleyVis.store.update((p) => { p.steps[1].seconds = 3; }));
+  await t.ev(() => window.valleyVis.store.update((p) => { p.steps[0].timeout = 3; }));
   await t.menu('#btnRoutines', `routine-${l[0].id}`);
-  check('library: switching shows the other routine', /Up/.test((await t.project()).name) && (await t.project()).steps.length === 6);
+  check('library: switching shows the other routine', /Up/.test((await t.project()).name) && (await t.project()).steps.length === 9);
   check('library: a routine you have not edited has nothing to undo', await t.ev(() => !window.valleyVis.store.canUndo()));
-  await page.click('[data-step="u5"] .hd');
-  await page.locator('[data-key="u5.sec"]').fill('2');
-  await page.locator('[data-key="u5.sec"]').press('Tab');
+  await page.click('[data-step="u3"] .hd');
+  await page.locator('[data-key="u3.timeout"]').fill('2');
+  await page.locator('[data-key="u3.timeout"]').press('Tab');
   await t.menu('#btnRoutines', `routine-${l[2].id}`);
-  check('library: edits to the first routine were kept on switch', (await t.project()).steps[1].seconds === 3);
+  check('library: edits to the first routine were kept on switch', (await t.project()).steps[0].timeout === 3);
   await page.locator('#field').focus();
   await page.keyboard.press('Control+z');
-  check('library: undo applies to the routine on screen only', (await t.project()).steps[1].seconds === 15, String((await t.project()).steps[1].seconds));
+  check('library: undo applies to the routine on screen only', (await t.project()).steps[0].timeout == null, String((await t.project()).steps[0].timeout));
   await t.menu('#btnRoutines', `routine-${l[0].id}`);
-  check('library: the other routine still has its edit', (await t.project()).steps[4].seconds === 2);
+  check('library: the other routine still has its edit', (await t.project()).steps[2].timeout === 2);
   // rename through the header shows up in the menu
   await page.locator('#projectName').fill('Renamed Up');
   await page.locator('#projectName').press('Tab');
@@ -459,7 +459,7 @@ tests.shareLinks = async (browser, url) => {
   check('share: the link opens the same routine in a fresh browser', JSON.stringify(got) === JSON.stringify(original), got.name);
   check('share: the receiver keeps their own example too', (await o.ev(() => window.valleyVis.store.routines())).length === 2);
   check('share: the hash is cleared so a reload does not import twice', (await other.evaluate(() => location.hash)) === '');
-  check('share: receiver settings are untouched by a routine-only link', (await o.settings()).robot.length === 15.875);
+  check('share: receiver settings are untouched by a routine-only link', (await o.settings()).robot.length === 18);
   await other.reload();
   await other.waitForFunction(() => !!window.valleyVis);
   check('share: reload does not add another copy', (await o.ev(() => window.valleyVis.store.routines())).length === 2);
@@ -483,7 +483,7 @@ tests.shareLinks = async (browser, url) => {
   await no.goto(link2);
   await no.waitForFunction(() => !!window.valleyVis);
   await no.waitForTimeout(400);
-  check('share: declining keeps your settings but still opens the routine', (await no.evaluate(() => window.valleyVis.store.state.settings.robot.length)) === 15.875 && (await no.evaluate(() => window.valleyVis.store.state.project.name)) === original.name);
+  check('share: declining keeps your settings but still opens the routine', (await no.evaluate(() => window.valleyVis.store.state.settings.robot.length)) === 18 && (await no.evaluate(() => window.valleyVis.store.state.project.name)) === original.name);
   await ctxNo.close();
   // damaged links fail politely
   for (const bad of ['#r=1AAAA', '#r=0bm90IGpzb24', '#r=9zzz', '#r=', '#r=0e30']) {
@@ -513,11 +513,11 @@ tests.helpAndShortcutGuards = async (browser, url) => {
   await page.click('#btnExport');
   await page.keyboard.press('Delete');
   await page.keyboard.press(' ');
-  check('guard: Delete and Space do nothing to the routine while a dialog is open', (await t.project()).steps.length === 6 && !(await t.ev(() => window.valleyVis.store.playback.playing)));
+  check('guard: Delete and Space do nothing to the routine while a dialog is open', (await t.project()).steps.length === 9 && !(await t.ev(() => window.valleyVis.store.playback.playing)));
   await page.keyboard.press('Escape');
   await page.click('#btnRoutines');
   await page.keyboard.press('Delete');
-  check('guard: Delete does nothing while a menu is open', (await t.project()).steps.length === 6);
+  check('guard: Delete does nothing while a menu is open', (await t.project()).steps.length === 9);
   await page.keyboard.press('Escape');
   // typing ? in a text field does not open help
   await page.locator('#projectName').click();
@@ -533,10 +533,10 @@ tests.settings = async (browser, url) => {
   const startBefore = await t.ev(() => window.valleyVis.store.derived().resolved.start);
   await page.click('#btnSettings');
   const len = page.locator('[data-key="set.rl"]');
-  await len.fill('18');
+  await len.fill('20');
   await len.press('Tab');
   const startAfter = await t.ev(() => window.valleyVis.store.derived().resolved.start);
-  check('settings: robot length feeds the L expression', near(startAfter.x, 72 + 9) && near(startBefore.x, 72 + 15.875 / 2), JSON.stringify([startBefore.x, startAfter.x]));
+  check('settings: robot length feeds the L expression', near(startAfter.x, 96 - 10) && near(startBefore.x, 96 - 9), JSON.stringify([startBefore.x, startAfter.x]));
   check('settings: focus moves to the next field on Tab', (await t.ev(() => document.activeElement?.getAttribute('data-key'))) === 'set.rw');
   // every section renders
   for (const name of ['Motion', 'Match timing', 'Field view', 'Constants', 'Named points', 'Commands', 'Java export', 'Import / reset', 'Robot']) {
@@ -560,11 +560,11 @@ tests.settings = async (browser, url) => {
   await dl.saveAs(file);
   page.once('dialog', (d) => d.accept());
   await page.click('button:has-text("Reset everything")');
-  check('settings: reset restores defaults', (await t.settings()).robot.length === 15.875 && (await t.settings()).constants.length === 0);
+  check('settings: reset restores defaults', (await t.settings()).robot.length === 18 && (await t.settings()).constants.length === 0);
   await page.setInputFiles('#settingsOverlay input[type="file"]', file);
   await page.waitForTimeout(150);
   const s2 = await t.settings();
-  check('settings: import restores the exported settings', s2.robot.length === 18 && s2.constants[0]?.name === 'MID_X', JSON.stringify([s2.robot.length, s2.constants]));
+  check('settings: import restores the exported settings', s2.robot.length === 20 && s2.constants[0]?.name === 'MID_X', JSON.stringify([s2.robot.length, s2.constants]));
   await page.keyboard.press('Escape');
   check('settings: Escape closes the page', await t.ev(() => document.getElementById('settingsOverlay').hidden));
   // the constant works in a coordinate field and exports with its Java name
@@ -579,7 +579,7 @@ tests.settings = async (browser, url) => {
   check('settings: custom constant exports with its Java name', code.includes('SoloGeometry.MID_X + 10.0'), code.match(/Pose readyToShoot.*/)?.[0]);
   await page.reload();
   await page.waitForFunction(() => !!window.valleyVis);
-  check('settings: persist across reload', (await t.settings()).robot.length === 18);
+  check('settings: persist across reload', (await t.settings()).robot.length === 20);
   check('settings: no page errors', page.errors.length === 0, page.errors.join(' | '));
   fs.rmSync(file, { force: true });
   await page.context().close();
@@ -711,7 +711,7 @@ tests.namedPoses = async (browser, url) => {
   check('poses: the picker shows the tie', (await page.locator('[data-key="u3.pose"]').inputValue()) === 'xFlower');
   await page.click('#btnExport');
   let code = await page.locator('#exportOverlay pre.code').textContent();
-  check('poses: export uses the pose Java and imports its class', /Pose readyToShoot = AutoPaths\.xFlower\(f\);/.test(code) && /import org\.firstinspires\.ftc\.team2844simple\.autos\.AutoPaths;/.test(code), code.match(/Pose readyToShoot.*/)?.[0]);
+  check('poses: export uses the pose Java and imports its class', /Pose readyToShoot = AutoPaths\.xFlower\(f\);/.test(code) && /import org\.firstinspires\.ftc\.team2844\.autos\.AutoPaths;/.test(code), code.match(/Pose readyToShoot.*/)?.[0]);
   await page.keyboard.press('Escape');
   // Shift-drag ignores the magnet
   end = (await t.handle((h) => h.kind === 'segEnd' && h.stepId === 'u3'))[0];
@@ -752,7 +752,8 @@ tests.nowReadout = async (browser, url) => {
     return page.locator('#nowReadout').innerText();
   };
   check('now: shows the step and its command', /Step 1/.test(await read(1)) && /Shoot/.test(await read(1)), await read(1));
-  const during = await read(5);
+  const mid = await t.ev(() => { const it = window.valleyVis.store.derived().sim.items.find((i) => i.stepId === 'u2'); return (it.t0 + it.t1) / 2; });
+  const during = await read(mid);
   check('now: shows what runs during a path', /Step 2 · toGarden/.test(during) && /Intake \+ transfer/.test(during), during);
   await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.match.showPark = true; })); // off by default since AutoBase parks with autoRoute()
   const sim = await t.ev(() => ({ total: window.valleyVis.store.derived().sim.routineTotal, end: window.valleyVis.store.derived().sim.end }));
@@ -784,20 +785,20 @@ tests.twoTabs = async (browser, url) => {
   await b.waitForTimeout(700);
   check('tabs: a routine added in tab A appears in tab B', (await names(B)).some((n) => /^Solo/.test(n)) && (await names(B)).some((n) => /^Up.*\*$/.test(n)), JSON.stringify(await names(B)));
   // tab B edits Up while tab A is on Solo: A picks up the edit and keeps its own
-  await B.ev(() => window.valleyVis.store.update((p) => { p.steps[4].seconds = 7; }));
-  await A.ev(() => window.valleyVis.store.update((p) => { p.steps[0].cmds[0].params.timeoutMs = 1234; }));
+  await B.ev(() => window.valleyVis.store.update((p) => { p.steps[2].name = "tabEditSeven"; }));
+  await A.ev(() => window.valleyVis.store.update((p) => { p.steps[0].cmds[0].params.seconds = 1234; }));
   await a.waitForTimeout(900);
-  const upInA = await A.ev(() => { const s = window.valleyVis.store; const up = s.routines().find((r) => /^Up/.test(r.name)); s.switchRoutine(up.id); return s.state.project.steps[4].seconds; });
-  check('tabs: an edit made in tab B reaches tab A', upInA === 7, String(upInA));
+  const upInA = await A.ev(() => { const s = window.valleyVis.store; const up = s.routines().find((r) => /^Up/.test(r.name)); s.switchRoutine(up.id); return s.state.project.steps[2].name; });
+  check('tabs: an edit made in tab B reaches tab A', upInA === "tabEditSeven", String(upInA));
   await b.waitForTimeout(700);
-  const soloInB = await B.ev(() => { const s = window.valleyVis.store; const solo = s.routines().find((r) => /^Solo/.test(r.name)); s.switchRoutine(solo.id); return s.state.project.steps[0].cmds[0].params.timeoutMs; });
+  const soloInB = await B.ev(() => { const s = window.valleyVis.store; const solo = s.routines().find((r) => /^Solo/.test(r.name)); s.switchRoutine(solo.id); return s.state.project.steps[0].cmds[0].params.seconds; });
   check('tabs: neither tab erased the other tab\'s edit', soloInB === 1234, String(soloInB));
   // both tabs looking at the same routine: an edit in one redraws the other
   await B.ev(() => { const s = window.valleyVis.store; s.switchRoutine(s.routines().find((r) => /^Up/.test(r.name)).id); });
-  await B.ev(() => window.valleyVis.store.update((p) => { p.steps[4].seconds = 9; }));
+  await B.ev(() => window.valleyVis.store.update((p) => { p.steps[2].name = "tabEditNine"; }));
   await a.waitForTimeout(900);
-  check('tabs: the routine on screen updates when another tab edits it', (await A.project()).steps[4].seconds === 9, String((await A.project()).steps[4].seconds));
-  check('tabs: the sidebar redraws with it', /Wait 9 s/.test(await a.locator('#tabBody').innerText()));
+  check('tabs: the routine on screen updates when another tab edits it', (await A.project()).steps[2].name === "tabEditNine", String((await A.project()).steps[2].name));
+  check('tabs: the sidebar redraws with it', /tabEditNine/.test(await a.locator('#tabBody').innerText()));
   // delete in one tab removes it in the other
   await A.ev(() => { const s = window.valleyVis.store; s.deleteRoutine(s.routines().find((r) => /^Solo/.test(r.name)).id); });
   await b.waitForTimeout(900);
@@ -810,7 +811,7 @@ tests.twoTabs = async (browser, url) => {
   await a.waitForTimeout(400);
   await a.reload();
   await a.waitForFunction(() => !!window.valleyVis);
-  check('tabs: reload shows the merged result', (await names(A)).length === 1 && (await A.project()).steps[4].seconds === 9, JSON.stringify(await names(A)));
+  check('tabs: reload shows the merged result', (await names(A)).length === 1 && (await A.project()).steps[2].name === "tabEditNine", JSON.stringify(await names(A)));
   check('tabs: no page errors', a.errors.length === 0 && b.errors.length === 0, [...a.errors, ...b.errors].join(' | '));
   await ctx.close();
 };
@@ -928,7 +929,7 @@ tests.parkEditing = async (browser, url) => {
   // Delete with the park selected does nothing
   await page.locator('#field').focus();
   await page.keyboard.press('Delete');
-  check('park: Delete with the park selected keeps every step', (await t.project()).steps.length === 6);
+  check('park: Delete with the park selected keeps every step', (await t.project()).steps.length === 9);
   // survives a reload
   await t.ev(() => window.valleyVis.store.updateSettings((st) => { st.park.edited = true; st.park.middleX = 77; }));
   await page.waitForTimeout(400);
@@ -1129,7 +1130,7 @@ tests.pointArray = async (browser, url) => {
   check('export: the team\'s exports come first', order.slice(0, 5).join('|') === 'Routine class|Blue OpMode|Red OpMode|Park route (AutoPaths)|Point array', order.join('|'));
   await page.click('#exportOverlay [data-tab="points"]');
   let code = await page.locator('#exportOverlay pre.code').textContent();
-  check('points: Java double[][] of the placed poses by default', /public static final double\[\]\[\] UP_VIS_ROUTINE_POINTS = \{/.test(code) && (code.match(/^\s+\{/gm) || []).length === 3, code.slice(0, 300));
+  check('points: Java double[][] of the placed poses by default', /public static final double\[\]\[\] UP_VIS_ROUTINE_POINTS = \{/.test(code) && (code.match(/^\s+\{/gm) || []).length === 5, code.slice(0, 300));
   await page.selectOption('[data-key="points.content"]', 'sampled');
   await page.locator('[data-key="points.spacing"]').fill('6');
   await page.locator('[data-key="points.spacing"]').press('Tab');
@@ -1185,11 +1186,11 @@ tests.keyboardTimeline = async (browser, url) => {
   // Delete removes the selected step; undo brings it back
   await page.locator('#field').focus();
   await page.keyboard.press('Delete');
-  check('keys: Delete removes the selected step', (await t.project()).steps.length === 5);
+  check('keys: Delete removes the selected step', (await t.project()).steps.length === 8);
   await page.keyboard.press('Control+z');
-  check('keys: Ctrl+Z restores it', (await t.project()).steps.length === 6);
+  check('keys: Ctrl+Z restores it', (await t.project()).steps.length === 9);
   await page.keyboard.press('Control+y');
-  check('keys: Ctrl+Y redoes', (await t.project()).steps.length === 5);
+  check('keys: Ctrl+Y redoes', (await t.project()).steps.length === 8);
   // end of playback stops at the end
   await t.ev(() => { window.valleyVis.store.playback.speed = 4; window.valleyVis.seek(window.valleyVis.store.derived().sim.end - 0.3); });
   await page.keyboard.press(' ');
@@ -1232,7 +1233,7 @@ tests.badInput = async (browser, url) => {
   await x.fill('96');
   await x.press('Tab');
   // zero-length path
-  await t.ev(() => window.valleyVis.store.update((p) => { p.steps[2].segments[0].end = { x: '140-L/2', y: '144-W/2' }; }));
+  await t.ev(() => window.valleyVis.store.update((p) => { p.steps[2].segments[0].end = { x: '144-L/2', y: '144-W/2' }; }));
   await t.settle();
   check('bad: zero-length segment is reported', (await t.issues()).some((i) => /zero length/.test(i.msg)), JSON.stringify((await t.issues()).map((i) => i.msg)));
   await page.keyboard.press('Control+z');
@@ -1245,7 +1246,7 @@ tests.badInput = async (browser, url) => {
   check('bad: export marks the unknown command as a TODO', /TODO unknown command/.test(code));
   await page.keyboard.press('Escape');
   // invalid piecewise order
-  await t.ev(() => window.valleyVis.store.update((p) => { p.steps[1].heading.pieces[1].until = 0.1; }));
+  await t.ev(() => window.valleyVis.store.update((p) => { p.steps[2].heading.pieces[1].until = 0.1; }));
   await t.settle();
   check('bad: piecewise order error is reported', (await t.issues()).some((i) => /must be greater than/.test(i.msg)));
   // empty command library
@@ -1253,7 +1254,7 @@ tests.badInput = async (browser, url) => {
   await t.settle();
   await page.click('button:text-is("+ Action")');
   await page.click('button:text-is("+ Path")');
-  check('bad: empty command library does not break adding steps', (await t.project()).steps.length === 8);
+  check('bad: empty command library does not break adding steps', (await t.project()).steps.length === 11);
   check('bad: no page errors', page.errors.length === 0, page.errors.join(' | '));
   await page.context().close();
 };
@@ -1348,7 +1349,7 @@ tests.performance = async (browser, url) => {
       p.steps = [];
       for (let i = 0; i < 40; i++) {
         p.steps.push({ id: `p${i}`, type: 'path', name: `p${i}`, endName: `e${i}`, segments: [{ type: 'curve', controls: [{ x: 30 + (i * 7) % 90, y: 30 + (i * 13) % 90 }], end: { x: 20 + (i * 17) % 100, y: 20 + (i * 29) % 100 } }], endH: (i * 40) % 360, heading: { mode: 'linear' }, during: [], markers: [] });
-        p.steps.push({ id: `a${i}`, type: 'action', label: '', cmds: [{ lib: 'shoot', params: { timeoutMs: 200 } }], timeout: null });
+        p.steps.push({ id: `a${i}`, type: 'action', label: '', cmds: [{ lib: 'shoot', params: { seconds: 200e-3 } }], timeout: null });
       }
     });
     const t0 = performance.now();

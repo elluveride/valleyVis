@@ -31,21 +31,28 @@ test('java identifiers are sanitised', () => {
 
 test('Up preset exports the same shape as UpRoutine/UpGeometry', () => {
   const out = gen(PRESETS.find((p) => p.id === 'up').make());
-  assert.match(out.methods, /return field\(\)\.of\(72\.0 \+ Constants\.ROBOT_LENGTH \/ 2\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, -90\.0\);/);
-  // UpGeometry at team commit 3ce19d4: middleGarden and laterGarden are the control points
-  assert.match(out.methods, /Path toGarden = Paths\.curve\(start, f\.of\(90\.0, 110\.0, 0\.0\), f\.of\(120\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, 0\.0\), intakeFromGarden\)/);
-  assert.match(out.methods, /Pose intakeFromGarden = f\.of\(140\.0 - Constants\.ROBOT_LENGTH \/ 2\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, 0\.0\);/);
-  assert.match(out.methods, /Pose readyToShoot = f\.of\(90\.0, 126\.0, -90\.0\);/);
-  assert.match(out.methods, /\.until\(0\.2, Interpolator\.constant\(start\)\)/);
+  // team2844 UpGeometry / UpRoutine at ValleyX/FtcRobotController@37aee6c
+  assert.match(out.methods, /return field\(\)\.of\(96\.0 - Constants\.ROBOT_LENGTH \/ 2\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, 0\.0\);/);
+  assert.match(out.methods, /Path toGarden = Paths\.line\(start, intakeFromGarden\)\s+\.linear\(start, intakeFromGarden\);/);
+  assert.match(out.methods, /Pose intakeFromGarden = f\.of\(144\.0 - Constants\.ROBOT_LENGTH \/ 2\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, 0\.0\);/);
+  assert.match(out.methods, /Pose readyToShoot = f\.of\(96\.0, 108\.0, -90\.0\);/);
+  assert.match(out.methods, /Path pickupYFlower = Paths\.line\(readyToShoot, yFlower\)\s+\.linear\(readyToShoot, yFlower, 0\.6\);/);
+  assert.match(out.methods, /\.until\(0\.2, Interpolator\.constant\(intakeFromGarden\)\)/);
   assert.match(out.methods, /b\.command\(subsystems\.drive\.follow\(toGarden\)\s+\.withTimeout\(6\.0\)\s+\.deadlineWith\(\s+CommandFactory\.intakeAndTransfer\(subsystems\.intake, subsystems\.transfer\)\)\);/);
   assert.match(out.methods, /b\.follow\(readyShoot1\);/);
-  assert.match(out.methods, /b\.doInstant\(\(\) -> \{\n\s+subsystems\.pollen\.shoot\(\);\n\s+\}\);/);
-  assert.match(out.methods, /new ShootCmd\(subsystems\.intake, subsystems\.pollen, subsystems\.transfer, 4000\)/);
+  assert.match(out.methods, /b\.doInstant\(\(\) -> \{\n\s+subsystems\.nectar\.shoot\(\); subsystems\.pollen\.shoot\(\);\n\s+\}\);/);
+  assert.match(out.methods, /b\.command\(Commands\.waitUntil\(subsystems\.vision::valid\)\);/);
+  assert.match(out.methods, /b\.command\(new ShootCmd\(subsystems\.intake, subsystems\.nectar, subsystems\.pollen, subsystems\.transfer\)\);/);
+  // the front bar goes out 60 % of the way to the flower and comes back in on the way back
+  assert.match(out.methods, /Commands\.runOnce\(\(\) -> \{ subsystems\.intake\.flowerRampDown\(\); \}\)/);
+  assert.match(out.methods, /Commands\.runOnce\(\(\) -> \{ subsystems\.intake\.flowerRampUp\(\); \}\)/);
   assert.ok(balanced(out.routineClass), 'routine class brackets balance');
-  assert.match(out.routineClass, /^package org\.firstinspires\.ftc\.team2844simple\.autos\.routines;/);
-  assert.match(out.routineClass, /import org\.firstinspires\.ftc\.team2844simple\.autos\.AutoBase;/);
-  assert.match(out.blueOpMode, /return Constants\.BLUE_ALLIANCE;/);
-  assert.match(out.redOpMode, /return Constants\.AUDIENCE_SIDE;/);
+  assert.match(out.routineClass, /^package org\.firstinspires\.ftc\.team2844\.autos\.routines;/);
+  assert.match(out.routineClass, /import org\.firstinspires\.ftc\.team2844\.autos\.AutoBase;/);
+  assert.match(out.blueOpMode, /return GlobalConstants\.BLUE_ALLIANCE;/);
+  assert.match(out.blueOpMode, /import org\.firstinspires\.ftc\.team2844global\.GlobalConstants;/);
+  assert.doesNotMatch(out.blueOpMode, /helpers\.Constants/, 'only what the OpMode uses is imported');
+  assert.match(out.redOpMode, /return GlobalConstants\.AUDIENCE_SIDE;/);
 });
 
 test('markers, turns, timeouts, parallel actions and raw java all export', () => {
@@ -62,7 +69,7 @@ test('markers, turns, timeouts, parallel actions and raw java all export', () =>
       markers: [{ id: 'm', at: 0.75, cmd: { lib: 'spinUp', params: {} } }],
     },
     { id: 'b', type: 'turn', h: 90 },
-    { id: 'c', type: 'action', label: 'shoot + hold', cmds: [{ lib: 'shoot', params: { timeoutMs: 2500 } }, { lib: 'holdPosition', params: {} }], timeout: 3 },
+    { id: 'c', type: 'action', label: 'shoot + hold', cmds: [{ lib: 'shoot', params: { seconds: 2500e-3 } }, { lib: 'intakeTransfer', params: {} }], timeout: 3 },
     { id: 'd', type: 'path', name: 'back', endName: 'home', segments: [{ type: 'line', controls: [], end: { x: 96, y: 108 } }], endH: -90, heading: { mode: 'linear', endT: 0.6, long: true }, during: [], markers: [] },
     { id: 'e', type: 'wait', seconds: 0.5 },
     { id: 'f', type: 'java', code: 'b.waitUntilDriveIdle();', duration: 0 },
@@ -79,11 +86,11 @@ test('markers, turns, timeouts, parallel actions and raw java all export', () =>
   assert.match(m, /import com\.pedropathing\.paths\.curves\.Curve;/);
   assert.match(m, /new TurnToCmd\(subsystems\.drive, f\.of\(120\.0, 80\.0, 90\.0\)\.heading\(\)\)/);
   assert.match(m, /Pose backStart = f\.of\(120\.0, 80\.0, 90\.0\);/);
-  assert.match(m, /Commands\.parallel\(\s+new ShootCmd\([^)]*2500\),\s+new HoldPosition\(subsystems\.drive\)\)\s+\.withTimeout\(3\.0\)/);
+  assert.match(m, /Commands\.parallel\(\s+new ShootCmd\(subsystems\.intake, subsystems\.nectar, subsystems\.pollen, subsystems\.transfer\),\s+CommandFactory\.intakeAndTransfer\(subsystems\.intake, subsystems\.transfer\)\)\s+\.withTimeout\(3\.0\)/);
   assert.match(m, /Interpolator\.longLinear\(backStart, home\)/);
   assert.match(m, /b\.waitFor\(0\.5\);/);
   assert.match(m, /b\.waitUntilDriveIdle\(\);/);
-  for (const imp of ['com.pedropathing.follower.Follower', 'com.vcs.valleylib.core.command.Commands', 'org.firstinspires.ftc.team2844simple.commands.drive.TurnToCmd', 'org.firstinspires.ftc.team2844simple.commands.drive.HoldPosition']) {
+  for (const imp of ['com.pedropathing.follower.Follower', 'com.vcs.valleylib.core.command.Commands', 'org.firstinspires.ftc.team2844.commands.drive.TurnToCmd', 'org.firstinspires.ftc.team2844.commands.CommandFactory']) {
     assert.ok(out.imports.includes(imp), `missing import ${imp}`);
   }
   assert.ok(balanced(out.routineClass));
@@ -102,13 +109,13 @@ test('team layout: a Geometry class of static poses and paths, and a routine tha
   const up = gen(PRESETS.find((p) => p.id === 'up').make());
   assert.equal(up.geometryName, 'UpVisGeometry');
   const g = up.geometryClass;
-  assert.match(g, /^package org\.firstinspires\.ftc\.team2844simple\.autos\.geometries;/);
+  assert.match(g, /^package org\.firstinspires\.ftc\.team2844\.autos\.geometries;/);
   assert.match(g, /public final class UpVisGeometry \{\n    private UpVisGeometry\(\) \{\}/);
-  assert.match(g, /public static Pose startingPose\(PoseFactory f\) \{\n        return f\.of\(72\.0 \+ Constants\.ROBOT_LENGTH \/ 2\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, -90\.0\);/);
-  assert.match(g, /public static Path toGarden\(PoseFactory f\) \{\n        Pose start = startingPose\(f\);\n        Pose intakeFromGarden = intakeFromGarden\(f\);\n        return Paths\.curve\(start, f\.of\(90\.0, 110\.0, 0\.0\), f\.of\(120\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, 0\.0\), intakeFromGarden\)/);
+  assert.match(g, /public static Pose startingPose\(PoseFactory f\) \{\n        return f\.of\(96\.0 - Constants\.ROBOT_LENGTH \/ 2\.0, 144\.0 - Constants\.ROBOT_WIDTH \/ 2\.0, 0\.0\);/);
+  assert.match(g, /public static Path toGarden\(PoseFactory f\) \{\n        Pose start = startingPose\(f\);\n        Pose intakeFromGarden = intakeFromGarden\(f\);\n        return Paths\.line\(start, intakeFromGarden\)/);
   assert.doesNotMatch(g, /Command|PedroAutoDsl|ShootCmd/, 'no routine code or imports leak into the geometry file');
   const r = up.teamRoutineClass;
-  assert.match(r, /import org\.firstinspires\.ftc\.team2844simple\.autos\.geometries\.UpVisGeometry;/);
+  assert.match(r, /import org\.firstinspires\.ftc\.team2844\.autos\.geometries\.UpVisGeometry;/);
   assert.match(r, /return UpVisGeometry\.startingPose\(field\(\)\);/);
   assert.match(r, /subsystems\.drive\.follow\(UpVisGeometry\.toGarden\(f\)\)\s+\.withTimeout\(6\.0\)\s+\.deadlineWith\(/);
   assert.match(r, /b\.follow\(UpVisGeometry\.readyShoot1\(f\)\);/);

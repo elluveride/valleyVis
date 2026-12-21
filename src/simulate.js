@@ -5,6 +5,7 @@
 import { buildPath, deg2rad, normAngle, normSigned } from './geometry.js';
 import { makeInterpolator } from './heading.js';
 import { planPark } from './park.js';
+import { barEffect } from './robotshape.js';
 
 const DS = 0.25; // in between profile samples
 
@@ -161,6 +162,22 @@ function turnItem(step, pose, t0, settings) {
   };
 }
 
+/** [{ t, s, bar }]: when a step moves the front bar (flowerRampDown / flowerRampUp), in order */
+function barChanges(step, item) {
+  const out = [];
+  const add = (java, t, s) => { const b = barEffect(java); if (b) out.push({ t, s, bar: b }); };
+  const java = (c) => (c && c.ok ? c.lib.java : '');
+  for (const c of step.cmds || []) add(java(c), item.t0, 0);
+  for (const c of step.during || []) add(java(c), item.t0, 0);
+  if (step.type === 'java') add(step.raw?.code ?? step.code ?? '', item.t0, 0);
+  const prof = item.motion?.prof;
+  for (const m of step.markers || []) {
+    const t = prof ? item.t0 + timeAtCompletion(prof, m.at) : item.t0;
+    if (t < item.t1 + 1e-9) add(java(m.cmd), t, m.at);
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
 function actionItem(step, pose, t0) {
   // Commands.parallel ends when every command has ended; withTimeout ends at whichever comes first
   const durations = step.cmds.map((c) => c.duration);
@@ -269,6 +286,8 @@ export function simulate(resolved, settings) {
   const issues = [];
   let pose = { ...resolved.start };
   let t = 0;
+  let bar = settings.robot.bar === 'out' ? 'out' : 'in';
+  const barStart = bar;
   for (const step of resolved.steps) {
     let r;
     if (step.type === 'path' || step.type === 'autoroute') r = pathItem(step, pose, t, settings);
@@ -277,6 +296,10 @@ export function simulate(resolved, settings) {
     else if (step.type === 'vision') r = visionItem(step, pose, t, settings);
     else if (step.type === 'wait') r = holdItem(step, pose, t, step.seconds);
     else r = holdItem(step, pose, t, step.duration);
+    // the front bar: what this step's commands do to it, and from where along the step
+    const changes = barChanges(step, r.item);
+    r.item.bar = { start: bar, changes };
+    for (const c of changes) bar = c.bar;
     items.push(r.item);
     if (r.item.forever) {
       issues.push({ level: 'error', stepId: step.id, msg: 'This action never finishes on its own (a command that runs forever and no timeout). The routine would stall here until the AutoBase timeout — give it a timeout or run it "during" a path.' });
@@ -345,5 +368,15 @@ export function simulate(resolved, settings) {
     if (!item) return { phase: 'done', item: null, spans: [] };
     return { phase: 'routine', item, spans: (item.spans || []).filter((sp) => tt >= sp.t0 && tt < sp.t1) };
   };
-  return { items, routineTotal, worstTotal, cutAt, park, end, poseAt, activeAt, issues };
+  /** 'out' or 'in': where the front bar is at time tt */
+  const barAt = (tt) => {
+    let b = barStart;
+    for (const it of items) {
+      if (it.t0 > tt) break;
+      b = it.bar.start;
+      for (const c of it.bar.changes) if (c.t <= tt) b = c.bar;
+    }
+    return b;
+  };
+  return { items, routineTotal, worstTotal, cutAt, park, end, poseAt, activeAt, barAt, barStart, barEnd: bar, issues };
 }

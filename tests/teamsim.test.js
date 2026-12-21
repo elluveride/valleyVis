@@ -105,7 +105,7 @@ test('auto route: Java is GoToCmd with a supplier, so it plans from wherever the
   const java = generateJava(p, s, r).routineClass;
   assert.match(java, /Pose toGardenTarget = f\.of\(30(\.0)?, 72(\.0)?, 0(\.0)?\);/);
   assert.match(java, /new GoToCmd\(subsystems\.drive, \(\) -> subsystems\.drive\.autoRoute\(subsystems\.drive\.getPose\(\), toGardenTarget\), 0\.6\)\s*\.withTimeout\(4(\.0)?\)/);
-  assert.match(java, /import org\.firstinspires\.ftc\.team2844simple\.commands\.drive\.GoToCmd;/);
+  assert.match(java, /import org\.firstinspires\.ftc\.team2844\.commands\.drive\.GoToCmd;/);
   // the next path cannot start from a fixed pose: the route's end depends on where it started
   assert.match(java, /Supplier<Path> after = \(\) -> \{\s*Pose here = subsystems\.drive\.getPose\(\);/);
   assert.equal(lintProject(p, r).filter((i) => i.level === 'error').length, 0);

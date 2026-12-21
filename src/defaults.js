@@ -1,17 +1,20 @@
-// Defaults seeded from Team2844_Season2026/team2844simple (Constants.java, PedroConstants.java,
-// commands/, AutoBase.java). Everything here is editable on the Settings page.
+// Defaults seeded from Team2844_Season2026/team2844 (Constants.java, PedroConstants.java,
+// commands/, AutoBase.java, the Up/Down/Solo routines). Everything here is editable on the Settings page.
 
-export const SETTINGS_VERSION = 5; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off; 5: CAD outline
+export const SETTINGS_VERSION = 6; // 2: named points can carry a heading and Java; 3: park matches AutoPaths of Nov 17; 4: old park route off; 5: CAD outline; 6: team2844 export, front bar starts in
 
-const TEAM = 'org.firstinspires.ftc.team2844simple';
+export const TEAM = 'org.firstinspires.ftc.team2844';
+export const OLD_TEAM = 'org.firstinspires.ftc.team2844simple';
+const GLOBAL = 'org.firstinspires.ftc.team2844global';
 
 export const DEFAULT_COMMANDS = [
   {
     id: 'shoot', name: 'Shoot', type: 'command', color: '#ef4444',
-    java: 'new ShootCmd(subsystems.intake, subsystems.pollen, subsystems.transfer, {timeoutMs})',
-    params: [{ key: 'timeoutMs', label: 'Timeout (ms)', default: 4000 }],
-    duration: 'timeoutMs / 1000',
-    requires: 'intake, pollen, transfer',
+    // ShootCmd ends once the intake is empty; the time only sizes the preview
+    java: 'new ShootCmd(subsystems.intake, subsystems.nectar, subsystems.pollen, subsystems.transfer)',
+    params: [{ key: 'seconds', label: 'Takes about (s)', default: 2.5 }],
+    duration: 'seconds',
+    requires: 'intake, nectar, pollen, transfer',
     imports: `${TEAM}.commands.shoot.ShootCmd`,
   },
   {
@@ -33,18 +36,34 @@ export const DEFAULT_COMMANDS = [
   {
     id: 'transfer', name: 'Transfer', type: 'command', color: '#93c5fd',
     java: 'new TransferCmd(subsystems.transfer, {speed})',
-    params: [{ key: 'speed', label: 'Speed', default: 0.6 }],
+    params: [{ key: 'speed', label: 'Speed', default: 1.0 }],
     duration: 'forever',
     requires: 'transfer',
     imports: `${TEAM}.commands.transfer.TransferCmd`,
   },
   {
-    id: 'spinUp', name: 'Spin up shooter', type: 'instant', color: '#f97316',
-    java: 'subsystems.pollen.shoot();', params: [], duration: '0', requires: '', imports: '',
+    id: 'flowerOut', name: 'Front bar out (flower ramp down)', type: 'instant', color: '#eab308',
+    java: 'subsystems.intake.flowerRampDown();', params: [], duration: '0', requires: '', imports: '',
   },
   {
-    id: 'idleShooter', name: 'Idle shooter', type: 'instant', color: '#fb923c',
-    java: 'subsystems.pollen.idleShoot();', params: [], duration: '0', requires: '', imports: '',
+    id: 'flowerIn', name: 'Front bar in (flower ramp up)', type: 'instant', color: '#a16207',
+    java: 'subsystems.intake.flowerRampUp();', params: [], duration: '0', requires: '', imports: '',
+  },
+  {
+    id: 'spinUp', name: 'Spin up shooters', type: 'instant', color: '#f97316',
+    java: 'subsystems.nectar.shoot(); subsystems.pollen.shoot();', params: [], duration: '0', requires: '', imports: '',
+  },
+  {
+    id: 'waitForTag', name: 'Wait for the goal tag', type: 'command', color: '#c084fc',
+    // Commands.waitUntil(subsystems.vision::valid): the Limelight sees the goal's AprilTag
+    java: 'Commands.waitUntil(subsystems.vision::valid)',
+    params: [{ key: 'seconds', label: 'Takes about (s)', default: 0 }],
+    duration: 'seconds', requires: '',
+    imports: 'com.vcs.valleylib.core.command.Commands',
+  },
+  {
+    id: 'idleShooter', name: 'Idle shooters', type: 'instant', color: '#fb923c',
+    java: 'subsystems.nectar.idleShoot(); subsystems.pollen.idleShoot();', params: [], duration: '0', requires: '', imports: '',
   },
   {
     id: 'stopIntake', name: 'Stop intake', type: 'instant', color: '#64748b',
@@ -64,15 +83,17 @@ export const DEFAULT_COMMANDS = [
   },
   {
     id: 'switchSide', name: 'Switch target side', type: 'instant', color: '#a855f7',
-    java: 'Constants.changeSide((Constants.side == Constants.AUDIENCE_SIDE) ? Constants.BACK_SIDE : Constants.AUDIENCE_SIDE);',
+    java: 'MatchInfo.changeSide((MatchInfo.side == GlobalConstants.AUDIENCE_SIDE) ? GlobalConstants.BACK_SIDE : GlobalConstants.AUDIENCE_SIDE);',
     params: [], duration: '0', requires: '',
-    imports: `${TEAM}.helpers.Constants`,
+    imports: `${GLOBAL}.MatchInfo\n${GLOBAL}.GlobalConstants`,
   },
   {
-    id: 'holdPosition', name: 'Hold position', type: 'command', color: '#14b8a6',
-    java: 'new HoldPosition(subsystems.drive)',
-    params: [], duration: 'forever', requires: 'drive',
-    imports: `${TEAM}.commands.drive.HoldPosition`,
+    id: 'lockTurret', name: 'Lock turret', type: 'instant', color: '#0ea5e9',
+    java: 'getTurretCmd().setLocked(true);', params: [], duration: '0', requires: '', imports: '',
+  },
+  {
+    id: 'unlockTurret', name: 'Unlock turret', type: 'instant', color: '#38bdf8',
+    java: 'getTurretCmd().setLocked(false);', params: [], duration: '0', requires: '', imports: '',
   },
 ];
 
@@ -91,12 +112,12 @@ export const DEFAULT_POINTS = [
 export const DEFAULT_SETTINGS = {
   version: SETTINGS_VERSION,
   robot: {
-    length: 15.875, // front-to-back, along the heading (Constants.ROBOT_LENGTH)
-    width: 15.875, // side-to-side (Constants.ROBOT_WIDTH)
+    length: 18, // front-to-back, along the heading (team2844 Constants.ROBOT_LENGTH)
+    width: 14, // side-to-side (team2844 Constants.ROBOT_WIDTH)
     lengthJava: 'Constants.ROBOT_LENGTH',
     widthJava: 'Constants.ROBOT_WIDTH',
     shape: 'cad', // 'cad': the outline from the robot's STEP file (src/robotcad.js); 'box': L x W
-    bar: 'out', // the front bar (Flower-Arm) during auto: 'out' or 'in'
+    bar: 'in', // the front bar (flower ramp) at the start of auto: up/'in' (as AutoBase leaves it) or 'out'. Front bar commands move it.
   },
   motion: {
     // PedroConstants: maxAchievableForwardVelocity / maxAchievableStrafeVelocity (in/s).
@@ -184,9 +205,9 @@ export const DEFAULT_SETTINGS = {
     visionPackage: `${TEAM}.vision`, // where the generated HuskyLens files go
     husky: 'subsystems.husky', // the HuskyLens subsystem, once added to Subsystems.java
     goToImport: `${TEAM}.commands.drive.GoToCmd`, // follows a path built when it starts (after a pickup)
-    extraImports: `${TEAM}.autos.AutoPaths`, // one per line; only added when the class is actually used
-    blueAlliance: 'Constants.BLUE_ALLIANCE',
-    redAlliance: 'Constants.RED_ALLIANCE',
+    extraImports: `${TEAM}.autos.AutoPaths\n${GLOBAL}.GlobalConstants`, // one per line; only added when the class is actually used
+    blueAlliance: 'GlobalConstants.BLUE_ALLIANCE',
+    redAlliance: 'GlobalConstants.RED_ALLIANCE',
     // 'pedroAutoDsl': PedroAutoDsl.auto(drive, ...) with a PedroSubsystem.
     // 'autoDsl': ValleyLib's plain AutoDsl.auto(...), driving Pedro's Follower directly.
     builder: 'pedroAutoDsl',
@@ -206,7 +227,7 @@ const T12841 = 'org.firstinspires.ftc.team12841.CompBot';
  * the team's code says so, the robot size and a few commands, added only if missing).
  */
 export const CODE_PROFILES = [
-  { id: 'team2844', name: 'Team 2844 (team2844simple, PedroAutoDsl)', code: () => cloneDeep(DEFAULT_SETTINGS.code) },
+  { id: 'team2844', name: 'Team 2844 (team2844, PedroAutoDsl)', code: () => cloneDeep(DEFAULT_SETTINGS.code) },
   {
     id: 'team12841',
     name: 'Team 12841 CompBot (plain AutoDsl)',
@@ -227,6 +248,8 @@ export const CODE_PROFILES = [
       husky: 'husky',
       goToImport: '',
       extraImports: `${T12841}.autos.pedro.AutoPaths`,
+      blueAlliance: 'Constants.BLUE_ALLIANCE',
+      redAlliance: 'Constants.RED_ALLIANCE',
       builder: 'autoDsl',
       follower: 'robot.getFollower()',
       followCmd: '',
@@ -259,8 +282,8 @@ export function emptyProject() {
     name: 'New Auto',
     className: 'NewAutoRoutine',
     opModeName: 'New Auto',
-    blueTarget: 'Constants.BACK_SIDE',
-    redTarget: 'Constants.AUDIENCE_SIDE',
+    blueTarget: 'GlobalConstants.BACK_SIDE',
+    redTarget: 'GlobalConstants.AUDIENCE_SIDE',
     start: { name: 'start', x: '72+L/2', y: '144-W/2', h: -90 },
     steps: [],
     zones: defaultZones(),

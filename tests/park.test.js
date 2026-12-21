@@ -25,7 +25,7 @@ test('team code (AutoPaths of Nov 17): across at 75%, down the corridor, in; red
   assert.deepEqual(blue.speeds, [0.75, null, null]);
   const mid = planPark({ x: 60, y: 100, h: 0 }, 'blue', DEFAULT_SETTINGS);
   assert.equal(mid.corridor, 'middle');
-  near(mid.pairs[0][1].x, 72 + 15.875 / 2); // correctX = f.of(72 + W/2, 0, 0).withY(from.y())
+  near(mid.pairs[0][1].x, 72 + 14 / 2); // correctX = f.of(72 + W/2, 0, 0).withY(from.y())
   near(mid.pairs[0][1].y, 100);
   near(mid.pairs[0][1].h, 0);
   near(mid.pairs[1][1].x, 84); // correctY = f.of(84, 24, 0)
@@ -66,7 +66,7 @@ test('edited: the corridor, approach line, headings and pose all come from the s
   near(mid.pairs[1][1].y, 30);
   near(mid.pairs[1][1].h, deg(90));
   near(mid.pairs[2][1].x, 12);
-  near(mid.pairs[2][1].y, 144 - 15.875 / 2);
+  near(mid.pairs[2][1].y, 144 - 14 / 2);
   near(mid.pairs[2][1].h, deg(45));
   assert.equal(planPark({ x: 90, y: 100, h: 0 }, 'blue', s).corridor, 'outer');
 });

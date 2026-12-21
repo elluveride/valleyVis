@@ -756,11 +756,12 @@ export function generateJava(project, settings, resolvedBlue) {
     const prefix = blue ? 'Blue' : 'Red';
     const opName = `${project.opModeName || project.name} ${prefix}`;
     const cls = `${prefix}${javaClassName(project.opModeName || project.name, 'Auto')}`;
-    const target = blue ? project.blueTarget || 'Constants.BACK_SIDE' : project.redTarget || 'Constants.AUDIENCE_SIDE';
+    const target = blue ? project.blueTarget || 'GlobalConstants.BACK_SIDE' : project.redTarget || 'GlobalConstants.AUDIENCE_SIDE';
+    const uses = `${blue ? settings.code.blueAlliance : settings.code.redAlliance} ${settings.code.hasTarget === false ? '' : target}`;
     return [
       `package ${pkg};`,
       '',
-      importLines(['com.qualcomm.robotcore.eventloop.opmode.Autonomous', `${settings.code.routinePackage}.${className}`, settings.code.constantsImport].sort()),
+      importLines(['com.qualcomm.robotcore.eventloop.opmode.Autonomous', `${settings.code.routinePackage}.${className}`, ...importsFor(uses, settings)].sort()),
       '',
       `@Autonomous(name = "${opName.replace(/"/g, "'")}", group = "${prefix}")`,
       `public class ${cls} extends ${className} {`,

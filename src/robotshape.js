@@ -15,10 +15,19 @@ export function boxLocal(L, W) {
 
 export const usesCad = (settings) => settings.robot.shape === 'cad';
 
+/** what a piece of Java does to the front bar: 'out' (flowerRampDown), 'in' (flowerRampUp) or null */
+export function barEffect(java) {
+  const src = String(java || '');
+  const down = src.lastIndexOf('flowerRampDown');
+  const up = src.lastIndexOf('flowerRampUp');
+  if (down < 0 && up < 0) return null;
+  return down > up ? 'out' : 'in';
+}
+
 /** the outline in the robot frame (x forward, y left, inches) */
 export function footprintLocal(settings, bar = settings.robot.bar) {
   if (!usesCad(settings)) return boxLocal(settings.robot.length, settings.robot.width);
-  return ROBOT_CAD.outline[bar === 'in' ? 'in' : 'out'];
+  return ROBOT_CAD.outline[bar === 'out' ? 'out' : 'in'];
 }
 
 export function robotFootprint(pose, settings, bar) {
@@ -45,14 +54,14 @@ const HULLS = { out: hull(ROBOT_CAD.outline.out), in: hull(ROBOT_CAD.outline.in)
  * What the keep-out and wall checks test: the outline's convex hull (the robot can't be closer
  * than that to anything that fits in a notch), which keeps an 80-step check fast.
  */
-export function robotCheckPoly(pose, settings) {
+export function robotCheckPoly(pose, settings, bar = settings.robot.bar) {
   if (!usesCad(settings)) return place(pose, boxLocal(settings.robot.length, settings.robot.width));
-  return place(pose, HULLS[settings.robot.bar === 'in' ? 'in' : 'out']);
+  return place(pose, HULLS[bar === 'out' ? 'out' : 'in']);
 }
 
 /** how far the footprint reaches in front of the robot centre */
-export function frontReach(settings) {
-  return usesCad(settings) ? ROBOT_CAD.extent[settings.robot.bar === 'in' ? 'in' : 'out'].front : settings.robot.length / 2;
+export function frontReach(settings, bar = settings.robot.bar) {
+  return usesCad(settings) ? ROBOT_CAD.extent[bar === 'out' ? 'out' : 'in'].front : settings.robot.length / 2;
 }
 
 /** one CAD part's rectangle on the field */

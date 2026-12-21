@@ -120,11 +120,11 @@ test('Up preset simulates and its park route mirrors AutoPaths.routeToPark', () 
   const r = resolveProject(project, DEFAULT_SETTINGS, 'blue');
   assert.equal(r.issues.length, 0);
   const sim = simulate(r, DEFAULT_SETTINGS);
-  assert.equal(sim.items.length, 6);
-  near(sim.items[0].t1 - sim.items[0].t0, 4); // ShootCmd 4000 ms
+  assert.equal(sim.items.length, 9);
+  near(sim.items[0].t1 - sim.items[0].t0, 2.5); // ShootCmd ends when the robot is empty: the library's 2.5 s estimate
   assert.ok(sim.routineTotal < DEFAULT_SETTINGS.match.routineTimeout);
   const legs = parkLegs({ x: 96, y: 108, h: -Math.PI / 2 }, 'blue', DEFAULT_SETTINGS);
   near(legs[0][1].x, 120); // x >= 96 is not "in the middle" -> 120 corridor
-  near(legs[2][1].x, 144 - 15.875 / 2);
+  near(legs[2][1].x, 144 - 18 / 2);
   near(legs[2][1].y, 24);
 });

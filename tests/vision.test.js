@@ -162,8 +162,8 @@ test('export: the pickup line, its search area, and a path that starts wherever 
   assert.match(j.routineClass, /Supplier<Path> back = \(\) -> \{\s+Pose here = subsystems\.drive\.getPose\(\);\s+return Paths\.line\(here, home\)/);
   assert.match(j.routineClass, /b\.command\(new GoToCmd\(subsystems\.drive, back\)\);/);
   assert.match(j.routineClass, /b\.follow\(out\);/);
-  assert.match(j.routineClass, /import org\.firstinspires\.ftc\.team2844simple\.vision\.VisionPickupCmd;/);
-  assert.match(j.routineClass, /import org\.firstinspires\.ftc\.team2844simple\.commands\.drive\.GoToCmd;/);
+  assert.match(j.routineClass, /import org\.firstinspires\.ftc\.team2844\.vision\.VisionPickupCmd;/);
+  assert.match(j.routineClass, /import org\.firstinspires\.ftc\.team2844\.commands\.drive\.GoToCmd;/);
   assert.match(j.geometryClass, /public static Path back\(PoseFactory f, Pose here\)/);
   assert.match(j.geometryClass, /public static Pose\[\] pickup1Area\(PoseFactory f\)/);
   assert.match(j.teamRoutineClass, /new GoToCmd\(subsystems\.drive, \(\) -> VisionTestGeometry\.back\(f, subsystems\.drive\.getPose\(\)\)\)/);

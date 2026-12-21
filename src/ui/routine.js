@@ -598,7 +598,7 @@ function projectCard(app) {
   ]);
   const card = h('div.card', {}, [hd]);
   if (open) {
-    const targets = [['Constants.BACK_SIDE', 'BACK_SIDE'], ['Constants.AUDIENCE_SIDE', 'AUDIENCE_SIDE']];
+    const targets = [['GlobalConstants.BACK_SIDE', 'BACK_SIDE'], ['GlobalConstants.AUDIENCE_SIDE', 'AUDIENCE_SIDE']];
     card.append(h('div.bd', {}, [
       h('div.grid2', {}, [
         fld('Routine class', textInput(app, 'proj.class', project.className, (v, o) => set((p) => { p.className = v; }, o), { mono: true })),

@@ -1,7 +1,7 @@
 // Makes anything loaded from outside (browser storage, opened files, share links) safe to use:
 // wrong types are replaced with defaults, broken entries are dropped, ids are made unique.
 
-import { cloneDeep, DEFAULT_POINTS, DEFAULT_SETTINGS, defaultZones } from './defaults.js';
+import { cloneDeep, DEFAULT_COMMANDS, DEFAULT_POINTS, DEFAULT_SETTINGS, defaultZones, OLD_TEAM, TEAM } from './defaults.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -11,6 +11,7 @@ const str = (v, fallback = '') => (typeof v === 'string' ? v : fallback);
 const optVal = (v) => (v === null || v === undefined || v === '' ? null : val(v, null));
 const bool = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
 const oneOf = (v, list, fallback) => (list.includes(v) ? v : fallback);
+const sideConstant = (v) => (/^Constants\.(BACK|AUDIENCE)_SIDE$/.test(v) ? `Global${v}` : v);
 
 const HEADING_MODES = ['linear', 'constant', 'tangent', 'reverseTangent', 'facing', 'piecewise'];
 const PIECE_MODES = ['constant', 'linear', 'tangent', 'reverseTangent', 'facing'];
@@ -171,8 +172,9 @@ export function normalizeProject(raw) {
     name: str(p.name, 'New Auto') || 'New Auto',
     className: str(p.className, 'NewAutoRoutine'),
     opModeName: str(p.opModeName, 'New Auto'),
-    blueTarget: str(p.blueTarget, 'Constants.BACK_SIDE'),
-    redTarget: str(p.redTarget, 'Constants.AUDIENCE_SIDE'),
+    // team2844 keeps the side constants in GlobalConstants (team2844simple had them in Constants)
+    blueTarget: sideConstant(str(p.blueTarget, 'GlobalConstants.BACK_SIDE')),
+    redTarget: sideConstant(str(p.redTarget, 'GlobalConstants.AUDIENCE_SIDE')),
     start: { name: 'start', x: val(start.x, '72+L/2'), y: val(start.y, '144-W/2'), h: val(start.h, -90) },
     steps: uniqueIds((Array.isArray(p.steps) ? p.steps : []).map(step).filter(Boolean), 'step'),
     zones: Array.isArray(p.zones) ? uniqueIds(p.zones.map(zone).filter(Boolean), 'zone') : defaultZones(),
@@ -240,6 +242,26 @@ function command(c) {
   };
 }
 
+/**
+ * Version 6: the export moves from team2844simple to team2844. Package names follow, the team's
+ * commands take their team2844 form (two shooters, ShootCmd without a timeout), commands that
+ * only existed in team2844simple go, new ones are added, and the front bar starts in.
+ */
+function toTeam2844(s) {
+  s.robot.bar = 'in';
+  if (s.robot.length === 15.875 && s.robot.width === 15.875) { s.robot.length = 18; s.robot.width = 14; } // team2844simple's size, untouched
+  const pkg = (v) => (typeof v === 'string' ? v.split(OLD_TEAM).join(TEAM) : v);
+  for (const k of Object.keys(s.code)) s.code[k] = pkg(s.code[k]);
+  if (s.code.blueAlliance === 'Constants.BLUE_ALLIANCE') s.code.blueAlliance = DEFAULT_SETTINGS.code.blueAlliance;
+  if (s.code.redAlliance === 'Constants.RED_ALLIANCE') s.code.redAlliance = DEFAULT_SETTINGS.code.redAlliance;
+  if (s.code.extraImports === DEFAULT_SETTINGS.code.extraImports.split('\n')[0]) s.code.extraImports = DEFAULT_SETTINGS.code.extraImports;
+  const defaults = new Map(DEFAULT_COMMANDS.map((c) => [c.id, c]));
+  s.commands = s.commands
+    .filter((c) => !(c.id === 'holdPosition' && String(c.imports).includes(OLD_TEAM))) // no HoldPosition in team2844
+    .map((c) => (defaults.has(c.id) && (String(c.imports).includes(OLD_TEAM) || c.java.includes('subsystems.pollen.') || c.java.includes('Constants.changeSide')) ? cloneDeep(defaults.get(c.id)) : { ...c, imports: pkg(c.imports) }));
+  for (const d of DEFAULT_COMMANDS) if (!s.commands.some((c) => c.id === d.id)) s.commands.push(cloneDeep(d));
+}
+
 export function normalizeSettings(raw) {
   const s = conform(raw, DEFAULT_SETTINGS);
   s.version = DEFAULT_SETTINGS.version;
@@ -254,8 +276,9 @@ export function normalizeSettings(raw) {
   }
   // version 4 turns the old park route off once (it can still be turned back on)
   if (savedVersion !== null && savedVersion < 4) s.match.showPark = false;
-  if (savedVersion !== null && savedVersion < 5) { s.robot.shape = 'cad'; s.robot.bar = 'out'; }
+  if (savedVersion !== null && savedVersion < 5) s.robot.shape = 'cad';
   s.commands = uniqueIds(s.commands.map(command).filter(Boolean), 'cmd');
+  if (savedVersion !== null && savedVersion < 6) toTeam2844(s);
   // the park pose and middle corridor may be numbers or expressions; conform() only keeps the default's type
   const rawPark = isObj(raw) && isObj(raw.park) ? raw.park : {};
   const rp = isObj(rawPark.pose) ? rawPark.pose : {};
@@ -273,7 +296,7 @@ export function normalizeSettings(raw) {
     s.park.firstLegSpeed = null;
   }
   s.robot.shape = oneOf(s.robot.shape, ['cad', 'box'], 'cad');
-  s.robot.bar = oneOf(s.robot.bar, ['out', 'in'], 'out');
+  s.robot.bar = oneOf(s.robot.bar, ['out', 'in'], 'in');
   s.robot.length = Math.max(0.5, s.robot.length);
   s.robot.width = Math.max(0.5, s.robot.width);
   s.field.plusX = oneOf(s.field.plusX, ['up', 'right', 'down', 'left'], 'up');

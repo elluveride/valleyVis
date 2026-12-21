@@ -1,6 +1,6 @@
 // Offline support. Network first, so an online visit always gets the newest files; the cache
 // is only used when the network is down or too slow (competition venues, captive portals).
-const CACHE = 'valleyvis-v6';
+const CACHE = 'valleyvis-v7';
 const SHELL = [
   "./",
   "assets/field-biobuzz.webp",

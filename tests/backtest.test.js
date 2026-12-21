@@ -29,9 +29,9 @@ test('longLinear matches Pedro at the tie cases (equal headings, exactly 180 deg
 test('an action with a timeout ends at whichever comes first (TimeoutCommand)', () => {
   const p = emptyProject();
   p.steps = [
-    { id: 'a', type: 'action', label: '', cmds: [{ lib: 'shoot', params: { timeoutMs: 2500 } }], timeout: 4 },
-    { id: 'b', type: 'action', label: '', cmds: [{ lib: 'shoot', params: { timeoutMs: 2500 } }], timeout: 1 },
-    { id: 'c', type: 'action', label: '', cmds: [{ lib: 'shoot', params: { timeoutMs: 1000 } }, { lib: 'holdPosition', params: {} }], timeout: 3 },
+    { id: 'a', type: 'action', label: '', cmds: [{ lib: 'shoot', params: { seconds: 2500e-3 } }], timeout: 4 },
+    { id: 'b', type: 'action', label: '', cmds: [{ lib: 'shoot', params: { seconds: 2500e-3 } }], timeout: 1 },
+    { id: 'c', type: 'action', label: '', cmds: [{ lib: 'shoot', params: { seconds: 1000e-3 } }, { lib: 'intakeTransfer', params: {} }], timeout: 3 },
   ];
   const sim = run(p);
   near(sim.items[0].t1 - sim.items[0].t0, 2.5);
@@ -42,7 +42,7 @@ test('an action with a timeout ends at whichever comes first (TimeoutCommand)', 
 
 test('a parallel action with a never-ending command and no timeout is flagged', () => {
   const p = emptyProject();
-  p.steps = [{ id: 'a', type: 'action', label: '', cmds: [{ lib: 'holdPosition', params: {} }], timeout: null }];
+  p.steps = [{ id: 'a', type: 'action', label: '', cmds: [{ lib: 'intakeTransfer', params: {} }], timeout: null }];
   const sim = run(p);
   assert.equal(sim.items[0].forever, true);
   assert.ok(sim.issues.some((i) => /never finishes/.test(i.msg)));
@@ -50,7 +50,7 @@ test('a parallel action with a never-ending command and no timeout is flagged', 
 
 test('a finite command during a path ends early; a never-ending one is cut with the path', () => {
   const p = emptyProject();
-  p.steps = [line('go', 100, 60, { during: [{ lib: 'shoot', params: { timeoutMs: 300 } }, { lib: 'intakeTransfer', params: {} }] })];
+  p.steps = [line('go', 100, 60, { during: [{ lib: 'shoot', params: { seconds: 300e-3 } }, { lib: 'intakeTransfer', params: {} }] })];
   const item = run(p).items[0];
   const [shoot, intake] = item.spans;
   near(shoot.t1 - shoot.t0, 0.3);
@@ -151,7 +151,7 @@ test('classes used in hand-written Java steps are imported', () => {
   const p = emptyProject();
   p.steps = [{ id: 'j', type: 'java', code: 'b.ifElse(() -> Constants.side == Constants.BACK_SIDE, Commands.none(), new ShootCmd(subsystems.intake, subsystems.pollen, subsystems.transfer, 500));', duration: 0 }];
   const out = generateJava(p, DEFAULT_SETTINGS, resolveProject(p, DEFAULT_SETTINGS, 'blue'));
-  for (const imp of ['com.vcs.valleylib.core.command.Commands', 'org.firstinspires.ftc.team2844simple.helpers.Constants', 'org.firstinspires.ftc.team2844simple.commands.shoot.ShootCmd']) {
+  for (const imp of ['com.vcs.valleylib.core.command.Commands', 'org.firstinspires.ftc.team2844.helpers.Constants', 'org.firstinspires.ftc.team2844.commands.shoot.ShootCmd']) {
     assert.ok(out.imports.includes(imp), `missing ${imp}`);
   }
   assert.ok(!out.imports.includes('com.pedropathing.follower.Follower'), 'no unused imports');
@@ -200,7 +200,7 @@ test('a path that ends on a named pose exports the pose\'s Java', () => {
   assert.equal(namedEndPose(path, DEFAULT_SETTINGS).name, 'xFlower');
   let out = generateJava(p, DEFAULT_SETTINGS, resolveProject(p, DEFAULT_SETTINGS, 'blue'));
   assert.match(out.methods, /Pose flower = AutoPaths\.xFlower\(f\);/);
-  assert.ok(out.imports.includes('org.firstinspires.ftc.team2844simple.autos.AutoPaths'));
+  assert.ok(out.imports.includes('org.firstinspires.ftc.team2844.autos.AutoPaths'));
   // moved off the pose (or turned): back to plain coordinates, and no stray import
   for (const change of [(s) => { s.segments[0].end.x = 97; }, (s) => { s.endH = 0; }, (s) => { s.endRef = 'nope'; }, (s) => { delete s.endRef; }]) {
     const q = JSON.parse(JSON.stringify(p));
@@ -208,7 +208,7 @@ test('a path that ends on a named pose exports the pose\'s Java', () => {
     assert.equal(namedEndPose(q.steps[0], DEFAULT_SETTINGS), null);
     out = generateJava(q, DEFAULT_SETTINGS, resolveProject(q, DEFAULT_SETTINGS, 'blue'));
     assert.match(out.methods, /Pose flower = f\.of\(/);
-    assert.ok(!out.imports.includes('org.firstinspires.ftc.team2844simple.autos.AutoPaths'));
+    assert.ok(!out.imports.includes('org.firstinspires.ftc.team2844.autos.AutoPaths'));
   }
   // the tie follows the robot size because the pose is an expression
   const bigger = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));

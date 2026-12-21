@@ -1,7 +1,7 @@
 // Canvas drawing for the field editor. Pure-ish: takes state + derived data, draws,
 // and returns the interactive handles it drew so the pointer code can hit-test them.
 
-import { itemPoses } from './collision.js';
+import { barAtS, itemPoses } from './collision.js';
 import { robotFootprint, frontReach, usesCad, partPoly, ROBOT_CAD } from './robotshape.js';
 import { completionAtTime } from './simulate.js';
 import { BALLS, viewFootprint } from './camera.js';
@@ -183,14 +183,18 @@ function centroid(pts) {
   return { x: pts.reduce((a, p) => a + p.x, 0) / n, y: pts.reduce((a, p) => a + p.y, 0) / n };
 }
 
-function drawRobot(ctx, view, pose, settings, style) {
+/** the settings with the front bar where it is at this moment */
+const withBar = (settings, bar) => (bar && bar !== settings.robot.bar ? { ...settings, robot: { ...settings.robot, bar } } : settings);
+
+function drawRobot(ctx, view, pose, settings0, style) {
+  const settings = withBar(settings0, pose.bar);
   const corners = robotFootprint(pose, settings);
   ctx.save();
   // the CAD's parts, once the robot is drawn big enough to make them out
   if (usesCad(settings) && style.nose && view.k >= 4) {
     ctx.lineWidth = 1;
     for (const p of ROBOT_CAD.parts) {
-      if (p.kind === 'arm' && settings.robot.bar === 'in') continue;
+      if (p.kind === 'arm' && settings.robot.bar !== 'out') continue;
       poly(ctx, view, partPoly(pose, p));
       ctx.strokeStyle = PART_COLORS[p.kind] || 'rgba(255,255,255,0.3)';
       ctx.stroke();
@@ -382,12 +386,12 @@ function drawFootprints(ctx, view, sim, settings) {
   ctx.save();
   const one = (item) => {
     if (item.motion.kind === 'hold') return;
-    if (item.motion.kind === 'seq') { item.motion.parts.forEach(one); return; }
+    if (item.motion.kind === 'seq') { item.motion.parts.forEach((part) => one({ ...part, bar: item.bar })); return; }
     const poses = itemPoses(item);
     const every = Math.max(1, Math.floor(poses.length / Math.max(1, (item.motion.geom?.length || 20) / 5)));
     poses.forEach((p, i) => {
       if (i % every) return;
-      drawRobot(ctx, view, p, settings, { stroke: 'rgba(250, 204, 21, 0.18)', width: 1 });
+      drawRobot(ctx, view, { ...p, bar: barAtS(item, p.s ?? 0) }, settings, { stroke: 'rgba(250, 204, 21, 0.18)', width: 1 });
     });
   };
   sim.items.forEach(one);
@@ -681,7 +685,10 @@ export function render(ctx, view, store, images, extra = {}) {
   }
   drawZones(ctx, view, d.resolved.zones, ui, handles);
   drawPoints(ctx, view, d.resolved.points, ui.view.labels);
-  if (ui.view.park || ui.selectedStepId === '__park') drawPark(ctx, view, d.sim.park, ui.selectedStepId === '__park', settings, handles, pathPolys, ui.view.labels);
+  // where the front bar is when each step ends (the ghost robots at path ends)
+  const barEndOf = new Map(d.sim.items.map((it) => [it.stepId, barAtS(it, 1)]));
+  const stepSettings = (id) => withBar(settings, barEndOf.get(id));
+  if (ui.view.park || ui.selectedStepId === '__park') drawPark(ctx, view, d.sim.park, ui.selectedStepId === '__park', withBar(settings, d.sim.barEnd), handles, pathPolys, ui.view.labels);
   if (ui.view.footprints) drawFootprints(ctx, view, d.sim, settings);
   for (const step of d.resolved.steps) {
     if (step.type !== 'vision') continue;
@@ -697,16 +704,16 @@ export function render(ctx, view, store, images, extra = {}) {
   }
   // unselected first so the selected path sits on top
   for (const step of d.resolved.steps) {
-    if (step.type === 'path' && step.id !== ui.selectedStepId) drawPathStep(ctx, view, step, colors[step.id], false, settings, handles, pathPolys, ui.view.labels);
+    if (step.type === 'path' && step.id !== ui.selectedStepId) drawPathStep(ctx, view, step, colors[step.id], false, stepSettings(step.id), handles, pathPolys, ui.view.labels);
   }
   for (const step of d.resolved.steps) {
     if (step.type === 'autoroute') drawAutoRouteStep(ctx, view, step, step.id === ui.selectedStepId, handles, pathPolys, ui.view.labels);
   }
   const selStep = d.resolved.steps.find((s) => s.id === ui.selectedStepId);
-  if (selStep?.type === 'path') drawPathStep(ctx, view, selStep, colors[selStep.id], true, settings, handles, pathPolys, ui.view.labels);
+  if (selStep?.type === 'path') drawPathStep(ctx, view, selStep, colors[selStep.id], true, stepSettings(selStep.id), handles, pathPolys, ui.view.labels);
   if (selStep?.type === 'turn') {
-    drawRobot(ctx, view, selStep.end, settings, { stroke: '#c084fc', dash: [5, 4] });
-    const knob = headingKnob(view, selStep.end, settings);
+    drawRobot(ctx, view, selStep.end, stepSettings(selStep.id), { stroke: '#c084fc', dash: [5, 4] });
+    const knob = headingKnob(view, selStep.end, stepSettings(selStep.id));
     drawKnob(ctx, knob, '#c084fc');
     handles.push({ kind: 'turnHeading', stepId: selStep.id, x: knob.x, y: knob.y, r: 8 });
   }
@@ -715,7 +722,7 @@ export function render(ctx, view, store, images, extra = {}) {
   // start pose
   const start = d.resolved.start;
   const allianceColor = ALLIANCE[ui.alliance];
-  drawRobot(ctx, view, start, settings, { stroke: allianceColor, dash: [3, 3], width: 1.5 });
+  drawRobot(ctx, view, { ...start, bar: d.sim.barStart }, settings, { stroke: allianceColor, dash: [3, 3], width: 1.5 });
   const ss = view.toScreen(start);
   handle(ctx, ss, 'circle', allianceColor, 6);
   handles.push({ kind: 'start', x: ss.x, y: ss.y, r: 9 });
@@ -735,7 +742,7 @@ export function render(ctx, view, store, images, extra = {}) {
     const ball = (visionStep || selVision || d.resolved.steps.find((st) => st.type === 'vision'))?.ball || BALLS.pollen;
     drawCameraView(ctx, view, pose, settings, ball);
   }
-  drawRobot(ctx, view, pose, settings, { stroke: '#ffffff', fill: `${allianceColor}66`, width: 2, nose: true });
+  drawRobot(ctx, view, { ...pose, bar: d.sim.barAt(playback.time) }, settings, { stroke: '#ffffff', fill: `${allianceColor}66`, width: 2, nose: true });
   drawDraft(ctx, view, extra.draft, d.resolved.frame);
   ctx.restore();
   return { handles, pathPolys };

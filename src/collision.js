@@ -122,11 +122,18 @@ function boxGap(a, b) {
   return Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
 }
 
+/** the front bar at completion s of an item (changes at s = 0 cover the whole item) */
+export function barAtS(item, s) {
+  let b = item.bar?.start;
+  for (const c of item.bar?.changes || []) if (c.s <= s + 1e-9) b = c.bar;
+  return b;
+}
+
 function checkPoses(poses, zones, settings, sink, stepId) {
   const tol = settings.match.wallTolerance ?? 0.5;
   const zb = new Map(zones.map((z) => [z, zoneBounds(z)]));
   for (const pose of poses) {
-    const poly = robotCheckPoly(pose, settings);
+    const poly = robotCheckPoly(pose, settings, pose.bar);
     const rb = bounds(poly);
     for (const z of zones) {
       if (!z.enabled) continue;
@@ -162,13 +169,19 @@ function thin(hits, minGap = 3) {
 
 export function checkCollisions(sim, resolved, settings) {
   const sink = new Map();
-  checkPoses([resolved.start], resolved.zones, settings, sink, 'start');
+  const startBar = sim.barStart ?? settings.robot.bar;
+  checkPoses([{ ...resolved.start, bar: startBar }], resolved.zones, settings, sink, 'start');
   for (const item of sim.items) {
-    if (item.motion.kind === 'hold') continue;
-    checkPoses(itemPoses(item), resolved.zones, settings, sink, item.stepId);
+    const poses = itemPoses(item).map((p) => ({ ...p, bar: barAtS(item, p.s ?? 0) }));
+    // standing still: only worth checking again if the bar comes out here
+    if (item.motion.kind === 'hold') {
+      if (item.bar?.changes.some((c) => c.bar === 'out')) checkPoses(poses.map((p) => ({ ...p, bar: 'out' })), resolved.zones, settings, sink, item.stepId);
+      continue;
+    }
+    checkPoses(poses, resolved.zones, settings, sink, item.stepId);
   }
   if (sim.park) {
-    for (const leg of sim.park.legs) checkPoses(pathPoses(leg), resolved.zones, settings, sink, 'park');
+    for (const leg of sim.park.legs) checkPoses(pathPoses(leg).map((p) => ({ ...p, bar: sim.barEnd ?? settings.robot.bar })), resolved.zones, settings, sink, 'park');
   }
   const violations = [...sink.values()].filter((r) => r.hits.length).map((r) => ({ ...r, hits: thin(r.hits) }));
   // the pickup drives straight at whatever ball it sees, so a ball near a zone pulls the robot in

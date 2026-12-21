@@ -35,14 +35,14 @@ export function createSettingsPage(overlay, app) {
   const num = (key, label, value, fn, opts = {}) => fld(label, numInput(app, `set.${key}`, value, set(fn), opts), opts.title);
 
   function robot(s) {
-    const e = ROBOT_CAD.extent[s.robot.bar === 'in' ? 'in' : 'out'];
+    const e = ROBOT_CAD.extent;
     return [
       h('p.hint', { text: 'Footprint used for keep-out checks, wall checks and drawing.' }),
       h('div.form-grid', {}, [
         fld('Footprint', selectInput('set.rshape', [['cad', 'Outline from the CAD'], ['box', 'L × W box']], s.robot.shape, (v) => store.updateSettings((st) => { st.robot.shape = v; }, { source: 'settings' }))),
-        fld('Front bar during auto', selectInput('set.rbar', [['out', 'Out (as modelled)'], ['in', 'In (retracted)']], s.robot.bar, (v) => store.updateSettings((st) => { st.robot.bar = v; }, { source: 'settings' }))),
+        fld('Front bar at the start', selectInput('set.rbar', [['in', 'In (flower ramp up)'], ['out', 'Out (flower ramp down)']], s.robot.bar, (v) => store.updateSettings((st) => { st.robot.bar = v; }, { source: 'settings' }))),
       ]),
-      s.robot.shape === 'cad' ? h('p.hint', { text: `From the robot STEP file: it reaches ${e.front} in ahead of the wheel centre and ${-e.back} in behind it, and is ${(e.left - e.right).toFixed(2)} in wide (bar ${s.robot.bar}). The pose is taken as the centre of the four drive wheels; if your Pinpoint offsets use another centre, the outline is off by the difference. Retracted means the bar parts are left out, not folded.` }) : h('span'),
+      s.robot.shape === 'cad' ? h('p.hint', { text: `From the robot STEP file: ${(e.in.left - e.in.right).toFixed(2)} in wide, ${-e.in.back} in behind the pose and ${e.in.front} in ahead of it with the bar in (${e.out.front} in with it out). The bar moves wherever a step runs a command whose Java calls flowerRampDown() (out) or flowerRampUp() (in), such as "Front bar out" and "Front bar in" in the command library, and keep-out and wall checks follow it. The pose is the centre of the body with the bar in (the drive-wheel centre is ${(-ROBOT_CAD.wheelCentre.forward).toFixed(2)} in behind it); if your Pinpoint offsets use another centre, the outline is off by the difference. "In" leaves the bar parts out of the outline rather than folding them.` }) : h('span'),
       h('p.hint', { text: 'Length runs along the heading (front to back). L and W feed coordinate expressions such as 144-L/2 and the Java export, whichever footprint is drawn.' }),
       h('div.form-grid', {}, [
         num('rl', 'Length L (in)', s.robot.length, (st, v) => { st.robot.length = v; }, { step: 0.125, min: 1 }),
