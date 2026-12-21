@@ -96,10 +96,13 @@ test('front bar: starts in, follows flowerRampDown / flowerRampUp through the ro
   assert.equal(sim.barAt(item('u7').t1 - 0.01), 'out', 'out from 60 % of the way');
   assert.equal(sim.barAt(item('u8').t1), 'in', 'back in on the way to shoot');
   assert.equal(sim.barEnd, 'in');
-  // at the flower (144-L/2, facing the wall) the bar reaches past the wall; up, it does not
+  // the preset stops 3 in short of the wall; right against it (144-L/2) the bar out reaches past it, up it does not
   const wall = (c, id) => c.issues.some((i) => i.stepId === id && /past the field wall/.test(i.msg));
-  assert.ok(wall(col, 'u7'));
-  const noBar = cloneDeep(up);
+  assert.ok(!wall(col, 'u7'));
+  const atWall = cloneDeep(up);
+  atWall.steps.find((st) => st.id === 'u7').segments[0].end.x = '144-L/2';
+  assert.ok(wall(run(atWall).col, 'u7'));
+  const noBar = cloneDeep(atWall);
   noBar.steps.find((st) => st.id === 'u7').markers = [];
   assert.ok(!wall(run(noBar).col, 'u7'));
   // an action step moves it too

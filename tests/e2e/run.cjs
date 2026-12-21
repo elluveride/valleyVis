@@ -90,9 +90,9 @@ tests.freshLoad = async (browser, url) => {
   const size = await t.ev(() => { const c = document.getElementById('field'); return [c.clientWidth, c.clientHeight, c.width, c.height]; });
   check('fresh: canvas is square and sized', size[0] === size[1] && size[0] > 300, JSON.stringify(size));
   check('fresh: field image loaded', await t.ev(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = 'assets/field-biobuzz.webp'; })));
-  // the bar starts in; flowerRampDown during the yFlower pickup (144-L/2 facing the wall) puts it past the wall
+  // the bar starts in and comes out for the yFlower pickup, which stops 3 in short of the wall so it fits
   const fresh = (await t.issues()).filter((i) => i.level !== 'info');
-  check('fresh: the only problems on the team Up routine are the front bar out at the yFlower wall', fresh.length > 0 && fresh.every((i) => /past the field wall/.test(i.msg) && ['u7', 'u8'].includes(i.stepId)), JSON.stringify(fresh));
+  check('fresh: no problems on the team Up routine with the CAD outline', fresh.length === 0, JSON.stringify(fresh));
   await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.shape = 'box'; }));
   check('fresh: no problems on the team Up routine with the plain box', (await t.issues()).filter((i) => i.level !== 'info').length === 0, JSON.stringify(await t.issues()));
   await t.ev(() => window.valleyVis.store.updateSettings((s) => { s.robot.shape = 'cad'; }));

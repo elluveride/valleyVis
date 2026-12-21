@@ -475,5 +475,14 @@ export const ROBOT_CAD = {
    "direction": -90.0,
    "tilt": 18.9
   }
- ]
+ ],
+ "limelight": {
+  "name": "limelight",
+  "forward": 2.29,
+  "right": 1.78,
+  "height": 17.35,
+  "direction": 6.8,
+  "tilt": -60.0,
+  "mount": "2844v2-Turret-Top / 2844-UNDER-Nectar"
+ }
 };

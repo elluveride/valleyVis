@@ -107,6 +107,7 @@ The robot is drawn and checked with its real top-down outline, taken from the te
 | Front C920 | 6.47 in forward, centred, lens 7.61 in up, facing ahead, 15.0° down |
 | Left C920 | 5.29 in forward, 5.59 in left, 9.46 in up, facing left (90°), 18.9° down |
 | Right C920 | 5.23 in forward, 5.60 in right, 9.45 in up, facing right (−90°), 18.9° down |
+| Limelight 3A | 2.29 in forward, 1.78 in right, window 17.35 in up, aimed 60° up; it sits under the nectar turret and turns with it (6.8° left as modelled) |
 
 Each C920's optical axis is the axis of its lens cone in the model. The CAD gives the mount, not the field of view, so the sim keeps the team code's 69.2° × 42.4°.
 
