@@ -2,9 +2,9 @@
   "team": {
     "repo": "ValleyX/FtcRobotController",
     "module": "Team2844_Season2026",
-    "commit": "60b7c6c",
-    "date": "2026-12-21T23:24:55Z",
-    "message": "Stop 3.5 in short of the wall at the flower pickups",
+    "commit": "d925029",
+    "date": "2026-12-25T14:44:03-07:00",
+    "message": "Merge branch 'master' of https://github.com/ValleyX/FtcRobotController",
     "uncommitted": false
   },
   "libraries": {
@@ -12,7 +12,7 @@
     "pedroRevhub": "3.0.1",
     "valleyLib": "2.0.0"
   },
-  "builtAt": "2026-12-23T16:44:36.842Z",
+  "builtAt": "2026-12-26T15:46:02.557Z",
   "opModes": [
     {
       "fqcn": "org.firstinspires.ftc.team2844.autos.blue.BlueDown",
